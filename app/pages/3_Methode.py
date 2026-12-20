@@ -1,0 +1,29 @@
+import pandas as pd
+import streamlit as st
+
+import common  # noqa: F401
+from common import BRAND, BRAND_SUB
+from style import apply_style, page_header
+
+st.set_page_config(page_title="Méthode — Invoice Robot", page_icon="🧾", layout="wide")
+apply_style(BRAND, BRAND_SUB)
+page_header("Méthode", "Ce que fait l'outil, ce qu'il ne fait pas, et pourquoi on peut lui faire confiance.")
+
+st.subheader("Principe : l'IA lit, Python juge")
+st.write("L'IA recopie seulement ce qui est imprimé. Tous les calculs et toutes les décisions sont faits "
+         "par des règles Python simples, testées une par une.")
+
+st.dataframe(pd.DataFrame([
+    {"Règle": "C1", "Contrôle": "HT + TVA = TTC (tolérance 0,02 ou 0,1 %)", "Niveau": "❌ Erreur"},
+    {"Règle": "C2", "Contrôle": "Taux de TVA marocain valide : 20, 14, 10, 7 % (ou exonéré)", "Niveau": "⚠️ À vérifier"},
+    {"Règle": "C3", "Contrôle": "Doublon : même fournisseur + même numéro, ou même date + même TTC", "Niveau": "❌ Erreur"},
+    {"Règle": "C4", "Contrôle": "Champ manquant : fournisseur, date ou TTC", "Niveau": "⚠️ À vérifier"},
+    {"Règle": "C5", "Contrôle": "Date dans le futur ou de plus de 2 ans", "Niveau": "⚠️ À vérifier"},
+    {"Règle": "C6", "Contrôle": "Lecture douteuse : échec de lecture ou TTC absent du texte", "Niveau": "⚠️ À vérifier"},
+]), width="stretch", hide_index=True)
+
+st.subheader("Limites (version 1)")
+st.markdown("- Seule la page 1 d'un PDF est lue (l'outil le signale).\n"
+            "- Pas de lignes de détail, pas de rapprochement bancaire, pas de format e-facture DGI.\n"
+            "- Ne remplace pas le comptable : il fait gagner du temps de saisie, un humain valide les alertes.\n"
+            "- Confidentialité : l'IA en ligne n'est utilisée que sur des données publiques ou avec l'accord écrit du client.")

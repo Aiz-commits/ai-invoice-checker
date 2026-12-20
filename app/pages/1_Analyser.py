@@ -1,0 +1,90 @@
+import tempfile
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+import common  # noqa: F401
+from common import BRAND, BRAND_SUB, STATUS_ICON, available_readers, make_reader
+from style import apply_style, html, page_header, stat
+
+from invoice_robot.export import to_excel
+from invoice_robot.pipeline import process_files
+
+st.set_page_config(page_title="Analyser — Invoice Robot", page_icon="🧾", layout="wide")
+apply_style(BRAND, BRAND_SUB)
+page_header("Analyser des factures", "PDF, JPG ou PNG. Les fichiers restent en mémoire le temps de l'analyse, puis sont supprimés.")
+
+readers = available_readers()
+if not readers:
+    st.warning("Mode démo : aucun lecteur n'est configuré ici (pas de clé IA ni de Tesseract). "
+               "Lancez l'app en local avec une clé Gemini gratuite dans le fichier .env pour analyser vos factures.")
+    st.stop()
+
+label = st.radio("Lecteur", list(readers), horizontal=True)
+files = st.file_uploader("Déposer vos factures", type=["pdf", "jpg", "jpeg", "png"], accept_multiple_files=True)
+
+if files and st.button("Analyser", type="primary"):
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for i, f in enumerate(files):
+            p = Path(tmp) / f"{i:03d}_{Path(f.name).name}"
+            p.write_bytes(f.getvalue())
+            paths.append(p)
+        with st.spinner(f"Lecture de {len(paths)} facture(s)…"):
+            results = process_files(paths, make_reader(readers[label]), date.today())
+        images = {}
+        from invoice_robot.reader.images import load_first_page
+        for p, r in zip(paths, results):
+            try:
+                images[r.file_name] = load_first_page(p)[0]
+            except Exception:
+                pass
+    for r in results:
+        r.file_name = r.file_name.split("_", 1)[1] if "_" in r.file_name else r.file_name
+    st.session_state["results"] = results
+    st.session_state["images"] = {k.split("_", 1)[-1]: v for k, v in images.items()}
+
+results = st.session_state.get("results")
+if not results:
+    st.stop()
+
+counts = {s: sum(r.status == s for r in results) for s in ("ok", "warn", "error")}
+cols = st.columns(4)
+for col, (value, lab) in zip(cols, [(len(results), "factures"), (counts["ok"], "✅ OK"),
+                                     (counts["warn"], "⚠️ à vérifier"), (counts["error"], "❌ erreurs")]):
+    with col:
+        html(stat(str(value), lab))
+
+if any("quota" in f.message_fr for r in results for f in r.flags):
+    st.error("Le quota gratuit de l'IA est atteint pour certains fichiers. Ils sont marqués : relancez-les plus tard.")
+
+table = pd.DataFrame([{
+    "Fichier": r.file_name, "Fournisseur": r.invoice.supplier, "N°": r.invoice.invoice_number,
+    "Date": r.invoice.date, "HT": r.invoice.ht, "TVA": r.invoice.tva, "TTC": r.invoice.ttc,
+    "Statut": STATUS_ICON.get(r.status, r.status),
+    "Alertes": " · ".join(f.message_fr for f in r.flags),
+} for r in results])
+st.dataframe(table, width="stretch", hide_index=True)
+
+st.download_button("Télécharger Excel", to_excel(results), file_name="factures_verifiees.xlsx",
+                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
+
+st.subheader("Détail d'une facture")
+choice = st.selectbox("Facture", [r.file_name for r in results])
+chosen = next(r for r in results if r.file_name == choice)
+left, right = st.columns([3, 2])
+with left:
+    img = st.session_state.get("images", {}).get(choice)
+    if img is not None:
+        st.image(img, width="stretch")
+with right:
+    inv = chosen.invoice
+    st.write({"Fournisseur": inv.supplier, "N°": inv.invoice_number, "Date": str(inv.date or ""),
+              "HT": str(inv.ht or ""), "TVA": str(inv.tva or ""), "TTC": str(inv.ttc or ""),
+              "Devise": inv.currency, "Pays": inv.country})
+    for f in chosen.flags:
+        (st.error if f.level == "error" else st.warning)(f"{f.code} : {f.message_fr}")
+    if not chosen.flags:
+        st.success("Aucune alerte.")

@@ -1,0 +1,9 @@
+streamlit
+google-genai
+pytesseract
+pypdfium2
+pillow
+openpyxl
+datasets
+python-dotenv
+pytest

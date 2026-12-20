@@ -1,0 +1,79 @@
+"""Rules C1–C5. Python does every calculation; the AI never judges."""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from invoice_robot import config
+from invoice_robot.models import Flag, Invoice
+from invoice_robot.normalise import normalise_name
+
+
+def _c1_sum(inv: Invoice) -> list[Flag]:
+    if inv.ht is None or inv.tva is None or inv.ttc is None:
+        return []
+    tolerance = max(Decimal("0.02"), abs(inv.ttc) * Decimal("0.001"))
+    if abs(inv.ht + inv.tva - inv.ttc) > tolerance:
+        return [Flag("C1", "error",
+                     f"HT + TVA ≠ TTC ({inv.ht} + {inv.tva} = {inv.ht + inv.tva}, facture : {inv.ttc})")]
+    return []
+
+
+def _c2_rate(inv: Invoice, rates: tuple[int, ...]) -> list[Flag]:
+    if inv.country != "MA" or inv.ht in (None, Decimal(0)) or inv.tva is None:
+        return []
+    rate = round(inv.tva / inv.ht * 100, 1)
+    if any(abs(rate - r) <= Decimal("0.5") for r in rates):
+        return []
+    allowed = " / ".join(f"{r} %" for r in rates if r)
+    return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains : {allowed})")]
+
+
+def _same_supplier(a: Invoice, b: Invoice) -> bool:
+    na, nb = normalise_name(a.supplier), normalise_name(b.supplier)
+    return bool(na) and na == nb
+
+
+def _c3_duplicate(inv: Invoice, earlier: list[Invoice]) -> list[Flag]:
+    for other in earlier:
+        if not _same_supplier(inv, other):
+            continue
+        same_number = bool(inv.invoice_number) and (
+            normalise_name(inv.invoice_number) == normalise_name(other.invoice_number))
+        same_date_total = (inv.date is not None and inv.ttc is not None
+                           and inv.date == other.date and inv.ttc == other.ttc)
+        if same_number or same_date_total:
+            return [Flag("C3", "error", "Doublon possible : même fournisseur et même numéro ou même date + montant")]
+    return []
+
+
+def _c4_missing(inv: Invoice) -> list[Flag]:
+    missing = [label for label, value in (("fournisseur", inv.supplier), ("date", inv.date), ("TTC", inv.ttc))
+               if value in (None, "")]
+    if missing:
+        return [Flag("C4", "warn", "Champ manquant : " + ", ".join(missing))]
+    return []
+
+
+def _c5_date(inv: Invoice, today: date) -> list[Flag]:
+    if inv.date is None:
+        return []
+    if inv.date > today:
+        return [Flag("C5", "warn", f"Date dans le futur : {inv.date.isoformat()}")]
+    if (today - inv.date).days > config.MAX_AGE_DAYS:
+        return [Flag("C5", "warn", f"Facture de plus de 2 ans : {inv.date.isoformat()}")]
+    return []
+
+
+def run_checks(inv: Invoice, earlier: list[Invoice], today: date,
+               rates: tuple[int, ...] = config.VAT_RATES) -> list[Flag]:
+    """Checks C1–C5 for one invoice. `earlier` = invoices already seen in this batch."""
+    return (_c1_sum(inv) + _c2_rate(inv, rates) + _c3_duplicate(inv, earlier)
+            + _c4_missing(inv) + _c5_date(inv, today))
+
+
+def status(flags: list[Flag]) -> Literal["ok", "warn", "error"]:
+    if any(f.level == "error" for f in flags):
+        return "error"
+    return "warn" if flags else "ok"

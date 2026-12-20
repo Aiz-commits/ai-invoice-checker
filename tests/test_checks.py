@@ -1,0 +1,84 @@
+from datetime import date, timedelta
+from decimal import Decimal as D
+
+from invoice_robot.checks import run_checks, status
+from invoice_robot.models import Flag, Invoice
+
+TODAY = date(2026, 12, 20)
+
+
+def inv(**kw):
+    base = dict(supplier="SARL Atlas", invoice_number="F-1", date=date(2026, 12, 1),
+                ht=D("1000.00"), tva=D("200.00"), ttc=D("1200.00"), vat_rate=None,
+                currency="MAD", country="MA")
+    base.update(kw)
+    return Invoice(**base)
+
+
+def codes(flags):
+    return {f.code for f in flags}
+
+
+def test_clean_invoice_has_no_flags():
+    assert run_checks(inv(), [], TODAY) == []
+
+
+def test_c1_sum_broken():
+    flags = run_checks(inv(ht=D("850.00"), tva=D("150.00"), ttc=D("1020.00")), [], TODAY)
+    c1 = [f for f in flags if f.code == "C1"]
+    assert c1 and c1[0].level == "error" and "HT + TVA ≠ TTC" in c1[0].message_fr
+
+
+def test_c1_rounding_allowed():
+    assert "C1" not in codes(run_checks(inv(ht=D("100.00"), tva=D("20.00"), ttc=D("120.01")), [], TODAY))
+
+
+def test_c2_bad_rate_morocco():
+    flags = run_checks(inv(tva=D("180.00"), ttc=D("1180.00")), [], TODAY)
+    assert [f.level for f in flags if f.code == "C2"] == ["warn"]
+
+
+def test_c2_valid_rates_pass():
+    for rate in (20, 14, 10, 7):
+        tva = D(rate) * 10
+        assert "C2" not in codes(run_checks(inv(tva=tva, ttc=D("1000") + tva), [], TODAY))
+
+
+def test_c2_skipped_non_ma():
+    assert "C2" not in codes(run_checks(inv(tva=D("180.00"), ttc=D("1180.00"), country="MY"), [], TODAY))
+
+
+def test_c3_duplicate_number():
+    earlier = [inv(supplier="sarl atlas.")]
+    assert [f.level for f in run_checks(inv(), earlier, TODAY) if f.code == "C3"] == ["error"]
+
+
+def test_c3_duplicate_date_total():
+    earlier = [inv(invoice_number="OTHER")]
+    assert "C3" in codes(run_checks(inv(invoice_number=None), earlier, TODAY))
+
+
+def test_c3_different_supplier_not_duplicate():
+    assert "C3" not in codes(run_checks(inv(), [inv(supplier="Autre SA")], TODAY))
+
+
+def test_c4_missing():
+    flags = run_checks(inv(supplier=None), [], TODAY)
+    assert [f.level for f in flags if f.code == "C4"] == ["warn"]
+
+
+def test_c5_future_and_too_old():
+    assert "C5" in codes(run_checks(inv(date=TODAY + timedelta(days=1)), [], TODAY))
+    assert "C5" in codes(run_checks(inv(date=TODAY - timedelta(days=731)), [], TODAY))
+
+
+def test_missing_amounts_do_not_crash():
+    flags = run_checks(inv(ht=None, tva=None), [], TODAY)
+    assert "C1" not in codes(flags) and "C2" not in codes(flags)
+
+
+def test_status():
+    w, e = Flag("C4", "warn", "x"), Flag("C1", "error", "y")
+    assert status([]) == "ok"
+    assert status([w]) == "warn"
+    assert status([w, e]) == "error"

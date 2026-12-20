@@ -8,6 +8,7 @@ from openpyxl.styles import Font, PatternFill
 
 from invoice_robot.models import Result
 
+LEVEL_FR = {"warn": "À vérifier", "error": "Erreur"}
 HEADER = ["Fichier", "Fournisseur", "N°", "Date", "HT", "TVA", "TTC", "Taux TVA", "Devise", "Statut"]
 STATUS_FR = {"ok": "OK", "warn": "À vérifier", "error": "Erreur"}
 FILL = {"ok": "DCFCE7", "warn": "FEF3C7", "error": "FEE2E2"}
@@ -41,7 +42,7 @@ def to_excel(results: list[Result]) -> bytes:
     _bold_header(alerts, ["Fichier", "Code", "Niveau", "Message"])
     for r in results:
         for f in r.flags:
-            alerts.append([r.file_name, f.code, f.level, f.message_fr])
+            alerts.append([r.file_name, f.code, LEVEL_FR.get(f.level, f.level), f.message_fr])
 
     summary = wb.create_sheet("Résumé")
     counts = {s: sum(r.status == s for r in results) for s in ("ok", "warn", "error")}

@@ -27,10 +27,23 @@ def test_amounts_are_numbers_and_alerts_listed():
     wb = load_workbook(io.BytesIO(data))
     row = [c.value for c in wb["Factures"][2]]
     assert row[0] == "b.pdf" and isinstance(row[6], (int, float)) and row[6] == 1200.0
-    assert [c.value for c in wb["Alertes"][2]][:3] == ["b.pdf", "C1", "error"]
+    assert [c.value for c in wb["Alertes"][2]][:3] == ["b.pdf", "C1", "Erreur"]
 
 
 def test_summary_counts():
     data = to_excel([res("a", "ok"), res("b", "warn"), res("c", "error"), res("d", "ok")])
     summary = {r[0].value: r[1].value for r in load_workbook(io.BytesIO(data))["Résumé"].iter_rows()}
     assert summary["Factures"] == 4 and summary["OK"] == 2 and summary["À vérifier"] == 1 and summary["Erreurs"] == 1
+
+
+def test_alert_level_is_french_in_excel():
+    import io
+    from openpyxl import load_workbook
+
+    from invoice_robot.export import to_excel
+    from invoice_robot.models import Flag, Invoice, Result
+    inv = Invoice(supplier="A", invoice_number=None, date=None, ht=None, tva=None, ttc=None,
+                  vat_rate=None, currency=None, country=None)
+    res = [Result("a.png", inv, [Flag("C4", "warn", "Champ manquant : date"), Flag("C1", "error", "x")], "error")]
+    ws = load_workbook(io.BytesIO(to_excel(res)))["Alertes"]
+    assert [ws.cell(2, 3).value, ws.cell(3, 3).value] == ["À vérifier", "Erreur"]

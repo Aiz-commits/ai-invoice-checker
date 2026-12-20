@@ -60,9 +60,15 @@ for col, (value, lab) in zip(cols, [(len(results), "factures"), (counts["ok"], "
 if any("quota" in f.message_fr for r in results for f in r.flags):
     st.error("Le quota gratuit de l'IA est atteint pour certains fichiers. Ils sont marqués : relancez-les plus tard.")
 
+def _blank(value):
+    """Empty cell instead of 'None' / 'NULL' for fields the reader did not find."""
+    return "" if value is None else value
+
+
 table = pd.DataFrame([{
-    "Fichier": r.file_name, "Fournisseur": r.invoice.supplier, "N°": r.invoice.invoice_number,
-    "Date": r.invoice.date, "HT": r.invoice.ht, "TVA": r.invoice.tva, "TTC": r.invoice.ttc,
+    "Fichier": r.file_name, "Fournisseur": _blank(r.invoice.supplier), "N°": _blank(r.invoice.invoice_number),
+    "Date": _blank(r.invoice.date), "HT": _blank(r.invoice.ht), "TVA": _blank(r.invoice.tva),
+    "TTC": _blank(r.invoice.ttc),
     "Statut": STATUS_ICON.get(r.status, r.status),
     "Alertes": " · ".join(f.message_fr for f in r.flags),
 } for r in results])
@@ -81,9 +87,9 @@ with left:
         st.image(img, width="stretch")
 with right:
     inv = chosen.invoice
-    st.write({"Fournisseur": inv.supplier, "N°": inv.invoice_number, "Date": str(inv.date or ""),
-              "HT": str(inv.ht or ""), "TVA": str(inv.tva or ""), "TTC": str(inv.ttc or ""),
-              "Devise": inv.currency, "Pays": inv.country})
+    st.write({"Fournisseur": _blank(inv.supplier), "N°": _blank(inv.invoice_number), "Date": str(_blank(inv.date)),
+              "HT": str(_blank(inv.ht)), "TVA": str(_blank(inv.tva)), "TTC": str(_blank(inv.ttc)),
+              "Devise": _blank(inv.currency), "Pays": _blank(inv.country)})
     for f in chosen.flags:
         (st.error if f.level == "error" else st.warning)(f"{f.code} : {f.message_fr}")
     if not chosen.flags:

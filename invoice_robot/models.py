@@ -28,3 +28,11 @@ class Flag:
     code: str                          # C1..C6, or P1 for page info
     level: Literal["warn", "error"]
     message_fr: str
+
+
+@dataclass
+class Result:
+    file_name: str
+    invoice: Invoice
+    flags: list[Flag]
+    status: str                        # "ok" | "warn" | "error"

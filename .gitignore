@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/raw/
+results/private/
+results/raw/
+.superpowers/
+.pytest_cache/

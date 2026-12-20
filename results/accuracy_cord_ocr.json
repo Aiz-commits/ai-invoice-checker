@@ -1,0 +1,21 @@
+{
+  "n": 200,
+  "not_run": 0,
+  "read_failed": 0,
+  "field_n": {
+    "subtotal": 132,
+    "tax": 90,
+    "total": 193
+  },
+  "per_field": {
+    "subtotal": 25.0,
+    "tax": 20.0,
+    "total": 27.5
+  },
+  "all_fields": 16.8,
+  "set": "cord",
+  "reader": "ocr",
+  "model": "tesseract",
+  "stopped_early": null,
+  "limit": null
+}

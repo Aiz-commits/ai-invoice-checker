@@ -1,0 +1,22 @@
+{
+  "n": 626,
+  "not_run": 0,
+  "read_failed": 0,
+  "field_n": {
+    "company": 626,
+    "date": 626,
+    "total": 625
+  },
+  "per_field": {
+    "company": 32.6,
+    "date": 70.8,
+    "total": 43.7
+  },
+  "all_fields": 12.1,
+  "company_similar_pct": 44.9,
+  "set": "sroie",
+  "reader": "ocr",
+  "model": "tesseract",
+  "stopped_early": null,
+  "limit": null
+}

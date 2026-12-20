@@ -1,0 +1,21 @@
+{
+  "n": 200,
+  "not_run": 0,
+  "read_failed": 0,
+  "field_n": {
+    "subtotal": 132,
+    "tax": 90,
+    "total": 193
+  },
+  "per_field": {
+    "subtotal": 97.7,
+    "tax": 97.8,
+    "total": 99.5
+  },
+  "all_fields": 96.9,
+  "set": "cord",
+  "reader": "ai",
+  "model": "gemini-3.5-flash-lite",
+  "stopped_early": null,
+  "limit": null
+}

@@ -65,3 +65,38 @@ def test_read_bad_json_retries_once_then_read_ok_false(png):
 def test_load_first_page_png(png):
     img, pages = load_first_page(png)
     assert pages == 1 and img.size == (40, 40)
+
+
+def test_with_retry_retries_overload_then_succeeds():
+    from invoice_robot.reader.ai import with_retry
+    calls, waits = [], []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("503 UNAVAILABLE. high demand")
+        return "ok"
+    assert with_retry(flaky, tries=5, base_wait=10, sleep=waits.append) == "ok"
+    assert len(calls) == 3
+    assert waits == [10, 20]
+
+
+def test_with_retry_gives_up_after_tries():
+    from invoice_robot.reader.ai import with_retry
+
+    def always():
+        raise RuntimeError("503 UNAVAILABLE")
+    with pytest.raises(RuntimeError):
+        with_retry(always, tries=3, base_wait=1, sleep=lambda s: None)
+
+
+def test_with_retry_does_not_retry_quota():
+    from invoice_robot.reader.ai import with_retry
+    calls = []
+
+    def quota():
+        calls.append(1)
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+    with pytest.raises(RuntimeError):
+        with_retry(quota, tries=5, base_wait=1, sleep=lambda s: None)
+    assert len(calls) == 1

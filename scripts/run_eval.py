@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 from invoice_robot import config  # noqa: E402
 from invoice_robot.datasets import load_cord, load_sroie  # noqa: E402
+from invoice_robot.reader.ai import with_retry  # noqa: E402
 from invoice_robot.evaluate import invoice_from_json, invoice_to_json, score  # noqa: E402
 
 FIELDS = {"cord": ["subtotal", "tax", "total"], "sroie": ["company", "date", "total"]}
@@ -62,7 +63,7 @@ def main() -> None:
             if sample.id in preds:
                 continue
             try:
-                inv = reader.read(sample.image_path)
+                inv = with_retry(lambda: reader.read(sample.image_path)) if args.reader == "ai" else reader.read(sample.image_path)
             except Exception as exc:  # quota / network: stop, keep what we have
                 stopped = f"{type(exc).__name__}: {exc}"[:300]
                 print(f"Stopped at {sample.id}: {stopped}")

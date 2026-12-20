@@ -77,3 +77,41 @@ def test_ocr_reader_runs_on_image(tmp_path):
     img.save(p)
     inv = OCRReader().read(p)
     assert inv.read_ok
+
+
+def test_subttl_abbreviation_is_subtotal():
+    f = extract_fields_from_text("SUBTTL 28.182\nTOTAL 31.000")
+    assert f["ht"] == Decimal("28182.00")
+
+
+def test_indonesian_pb1_is_tax():
+    for label in ("PB1", "PBI", "PB-1", "Pbi"):
+        f = extract_fields_from_text(f"Subtotal 26,818\n{label} 2,681\nTotal 29,500")
+        assert f["tva"] == Decimal("2681.00"), label
+
+
+def test_total_item_and_qty_lines_do_not_overwrite_total():
+    f = extract_fields_from_text("Total 29,500\nCASH 29,500\nTotal Item 1\nTotal Qty 2.00")
+    assert f["ttc"] == Decimal("29500.00")
+
+
+def test_amount_on_next_line_after_bare_label():
+    f = extract_fields_from_text("SUBTOTAL\n11,000\nTOTAL\n11,000")
+    assert f["ht"] == Decimal("11000.00")
+    assert f["ttc"] == Decimal("11000.00")
+
+
+def test_prepare_image_grayscale_and_upscaled():
+    from PIL import Image
+
+    from invoice_robot.reader.ocr import prepare_image
+    out = prepare_image(Image.new("RGB", (432, 648), "white"))
+    assert out.mode == "L"
+    assert out.width == 1600 and out.height == 2400
+
+
+def test_prepare_image_keeps_large_images():
+    from PIL import Image
+
+    from invoice_robot.reader.ocr import prepare_image
+    assert prepare_image(Image.new("RGB", (2304, 4096), "white")).size == (2304, 4096)

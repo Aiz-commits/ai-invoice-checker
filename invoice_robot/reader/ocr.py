@@ -8,6 +8,8 @@ import unicodedata
 from decimal import Decimal
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 from invoice_robot.models import Invoice
 from invoice_robot.normalise import parse_amount, parse_date
 from invoice_robot.reader.images import load_first_page
@@ -16,8 +18,12 @@ _PERCENT = re.compile(r"\d+(?:[.,]\d+)?\s*%")
 _AMOUNT = re.compile(r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?")
 _TOTAL_STRONG = re.compile(r"\b(TTC|NET A PAYER|GRAND TOTAL|TOTAL DUE|AMOUNT DUE)\b")
 _TOTAL = re.compile(r"\bTOTAL\b")
-_SUBTOTAL = re.compile(r"\b(HT|SUB ?TOTAL|SOUS[- ]TOTAL)\b")
-_TAX = re.compile(r"\b(TVA|TAX|GST|VAT|PPN)\b")
+_SUBTOTAL = re.compile(r"\b(HT|SUB[- ]?TOTAL|SUB ?TTL|SOUS[- ]TOTAL)\b")
+# PB1 = Indonesian restaurant tax, the usual tax label on CORD receipts.
+_TAX = re.compile(r"\b(TVA|TAX|GST|VAT|PPN|PB ?-?[1I])\b")
+# Counts, not money: "TOTAL ITEM 1", "TOTAL QTY 2.00", "TOTAL DISC".
+_TOTAL_NOT_MONEY = re.compile(r"\bTOTAL\s*(QTY|QUANTITY|ITEMS?|DISC\w*)\b")
+_HAS_LETTERS = re.compile(r"[A-Za-z]{2}")
 _NOT_SUPPLIER = re.compile(r"\b(FACTURE|INVOICE|RECEIPT|RECU|DATE|TEL|TOTAL)\b")
 
 
@@ -34,20 +40,27 @@ def extract_fields_from_text(text: str) -> dict:
     lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
     found = {"supplier": None, "date": None, "ht": None, "tva": None, "ttc": None}
     strong_total = plain_total = None
-    for line in lines:
+    for i, line in enumerate(lines):
         up = _upper_plain(line)
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+
+        def amount(line=line, nxt=nxt):
+            # Label alone on its line: Tesseract often puts the amount on the next line.
+            return _last_amount(line) or (_last_amount(nxt) if not _HAS_LETTERS.search(nxt) else None)
         if found["supplier"] is None and re.search(r"[A-Za-z]{2}", line) and not _NOT_SUPPLIER.search(up):
             found["supplier"] = line
         if found["date"] is None:
             found["date"] = parse_date(line)
+        if _TOTAL_NOT_MONEY.search(up):
+            continue
         if _SUBTOTAL.search(up) and not _TOTAL_STRONG.search(up):
-            found["ht"] = found["ht"] or _last_amount(line)
+            found["ht"] = found["ht"] or amount()
         elif _TAX.search(up) and not _TOTAL.search(up):
-            found["tva"] = found["tva"] or _last_amount(line)
+            found["tva"] = found["tva"] or amount()
         elif _TOTAL_STRONG.search(up):
-            strong_total = _last_amount(line) or strong_total
+            strong_total = amount() or strong_total
         elif _TOTAL.search(up):
-            plain_total = _last_amount(line) or plain_total
+            plain_total = amount() or plain_total
     found["ttc"] = strong_total or plain_total
     return found
 
@@ -76,6 +89,18 @@ def tess_options(tessdata: Path = LOCAL_TESSDATA) -> tuple[str, str | None]:
     return "eng", None
 
 
+# psm 6 = one uniform block: keeps each receipt row (label + amount) on one line.
+TESS_CONFIG = "--psm 6"
+
+
+def prepare_image(image: Image.Image, min_width: int = 1600) -> Image.Image:
+    """Standard OCR clean-up: grayscale, upscale small photos, stretch contrast."""
+    gray = ImageOps.grayscale(image)
+    if gray.width < min_width:
+        gray = gray.resize((min_width, round(gray.height * min_width / gray.width)), Image.LANCZOS)
+    return ImageOps.autocontrast(gray)
+
+
 class OCRReader:
     def read(self, path: Path) -> Invoice:
         import pytesseract
@@ -87,7 +112,7 @@ class OCRReader:
         if tessdata:
             os.environ["TESSDATA_PREFIX"] = tessdata
         image, pages = load_first_page(path)
-        text = pytesseract.image_to_string(image, lang=lang)
+        text = pytesseract.image_to_string(prepare_image(image), lang=lang, config=TESS_CONFIG)
         f = extract_fields_from_text(text)
         return Invoice(supplier=f["supplier"], invoice_number=None, date=f["date"], ht=f["ht"],
                        tva=f["tva"], ttc=f["ttc"], vat_rate=None, currency=None, country=None,

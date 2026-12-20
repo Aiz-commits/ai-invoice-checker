@@ -38,7 +38,8 @@ def available_readers() -> dict[str, str]:
     readers = {}
     if _secret("GEMINI_API_KEY"):
         readers["IA (Gemini)"] = "ai"
-    if shutil.which("tesseract"):
+    from invoice_robot.reader.ocr import find_tesseract
+    if find_tesseract():
         readers["OCR simple (Tesseract)"] = "ocr"
     return readers
 

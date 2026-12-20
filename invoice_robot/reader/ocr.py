@@ -1,7 +1,9 @@
 """Baseline reader: plain Tesseract OCR + simple keyword rules. Used to compare against the AI."""
 from __future__ import annotations
 
+import os
 import re
+import shutil
 import unicodedata
 from decimal import Decimal
 from pathlib import Path
@@ -50,12 +52,42 @@ def extract_fields_from_text(text: str) -> dict:
     return found
 
 
+WINDOWS_DEFAULTS = (r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                    r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe")
+# Project-local language data (git-ignored): fra + eng, so no admin rights are needed.
+LOCAL_TESSDATA = Path(__file__).resolve().parents[2] / "tessdata"
+
+
+def find_tesseract() -> str | None:
+    """Tesseract on PATH, else the standard Windows install folder, else None."""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    return next((p for p in WINDOWS_DEFAULTS if Path(p).is_file()), None)
+
+
+def tess_options(tessdata: Path = LOCAL_TESSDATA) -> tuple[str, str | None]:
+    """(lang, tessdata dir): French + English from the local folder when present, else English only.
+
+    The folder goes through TESSDATA_PREFIX, not --tessdata-dir: on Windows pytesseract keeps
+    quotes around a quoted path and Tesseract then cannot open it."""
+    if (tessdata / "fra.traineddata").is_file() and (tessdata / "eng.traineddata").is_file():
+        return "fra+eng", str(tessdata)
+    return "eng", None
+
+
 class OCRReader:
     def read(self, path: Path) -> Invoice:
         import pytesseract
 
+        exe = find_tesseract()
+        if exe:
+            pytesseract.pytesseract.tesseract_cmd = exe
+        lang, tessdata = tess_options()
+        if tessdata:
+            os.environ["TESSDATA_PREFIX"] = tessdata
         image, pages = load_first_page(path)
-        text = pytesseract.image_to_string(image, lang="fra+eng")
+        text = pytesseract.image_to_string(image, lang=lang)
         f = extract_fields_from_text(text)
         return Invoice(supplier=f["supplier"], invoice_number=None, date=f["date"], ht=f["ht"],
                        tva=f["tva"], ttc=f["ttc"], vat_rate=None, currency=None, country=None,

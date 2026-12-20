@@ -7,3 +7,4 @@ results/private/
 results/raw/
 .superpowers/
 .pytest_cache/
+tessdata/

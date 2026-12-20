@@ -33,7 +33,40 @@ def test_empty_text():
     assert all(f[k] is None for k in ("ttc", "tva", "ht", "date", "supplier"))
 
 
-@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract not installed")
+def test_find_tesseract_falls_back_to_windows_default(monkeypatch, tmp_path):
+    from invoice_robot.reader import ocr
+    exe = tmp_path / "tesseract.exe"
+    exe.write_text("")
+    monkeypatch.setattr(ocr.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ocr, "WINDOWS_DEFAULTS", (str(exe),))
+    assert ocr.find_tesseract() == str(exe)
+
+
+def test_find_tesseract_none_when_missing(monkeypatch):
+    from invoice_robot.reader import ocr
+    monkeypatch.setattr(ocr.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ocr, "WINDOWS_DEFAULTS", ("Z:/nope/tesseract.exe",))
+    assert ocr.find_tesseract() is None
+
+
+def test_tess_options_prefers_local_french(tmp_path):
+    from invoice_robot.reader.ocr import tess_options
+    (tmp_path / "fra.traineddata").write_text("")
+    (tmp_path / "eng.traineddata").write_text("")
+    assert tess_options(tmp_path) == ("fra+eng", str(tmp_path))
+
+
+def test_tess_options_english_only_without_local_data(tmp_path):
+    from invoice_robot.reader.ocr import tess_options
+    assert tess_options(tmp_path / "missing") == ("eng", None)
+
+
+def _has_tesseract():
+    from invoice_robot.reader.ocr import find_tesseract
+    return find_tesseract() is not None
+
+
+@pytest.mark.skipif(not _has_tesseract(), reason="Tesseract not installed")
 def test_ocr_reader_runs_on_image(tmp_path):
     from PIL import Image, ImageDraw
 

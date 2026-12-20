@@ -12,4 +12,4 @@ VAT_RATES: tuple[int, ...] = (20, 14, 10, 7, 0)
 MAX_AGE_DAYS = 730
 
 # AI reader model. Checked against the live model list before the first real run.
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")

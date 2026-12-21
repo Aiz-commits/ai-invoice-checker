@@ -5,8 +5,20 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Moroccan VAT rates in percent (0 = exempt). A setting, not hard-coded in checks.
-VAT_RATES: tuple[int, ...] = (20, 14, 10, 7, 0)
+# Moroccan VAT rates in percent (0 = exempt), by first year they apply. The 2024 reform moved the old
+# 14 % and 7 % rates step by step to 20 % and 10 %, reached on 1 January 2026.
+# Source (secondary, not the DGI text): https://upsilon-consulting.com/reforme-tva-maroc-2024-2026/
+VAT_RATES_FROM: dict[int, tuple[int, ...]] = {
+    0: (20, 14, 10, 7, 0),
+    2024: (20, 16, 13, 12, 11, 10, 8, 0),
+    2025: (20, 18, 15, 12, 10, 9, 0),
+    2026: (20, 10, 0),
+}
+
+
+def vat_rates(year: int) -> tuple[int, ...]:
+    """Rates in force in a given year."""
+    return VAT_RATES_FROM[max(start for start in VAT_RATES_FROM if start <= year)]
 
 # C5: invoices older than this many days get a warning.
 MAX_AGE_DAYS = 730

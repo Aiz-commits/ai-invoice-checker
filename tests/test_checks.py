@@ -39,9 +39,25 @@ def test_c2_bad_rate_morocco():
 
 
 def test_c2_valid_rates_pass():
-    for rate in (20, 14, 10, 7):
-        tva = D(rate) * 10
-        assert "C2" not in codes(run_checks(inv(tva=tva, ttc=D("1000") + tva), [], TODAY))
+    for rate in (20, 10, 0):
+        assert "C2" not in codes(_at(rate, date(2026, 12, 1)))
+
+
+def _at(rate, day, today=TODAY):
+    tva = D(rate) * 10
+    return run_checks(inv(date=day, tva=tva, ttc=D("1000") + tva), [], today)
+
+
+def test_c2_uses_the_rates_of_the_invoice_year():
+    assert "C2" in codes(_at(14, date(2026, 3, 1))) and "C2" in codes(_at(7, date(2026, 3, 1)))
+    assert "C2" not in codes(_at(18, date(2025, 3, 1))) and "C2" in codes(_at(14, date(2025, 3, 1)))
+    assert "C2" not in codes(_at(16, date(2024, 12, 30))) and "C2" in codes(_at(18, date(2024, 12, 30)))
+    assert "C2" not in codes(_at(14, date(2023, 6, 1))) and "C2" not in codes(_at(7, date(2023, 6, 1)))
+
+
+def test_c2_without_a_date_uses_today_and_names_the_year():
+    flag = next(f for f in _at(14, None) if f.code == "C2")
+    assert "2026" in flag.message_fr and "20 % / 10 %" in flag.message_fr
 
 
 def test_c2_skipped_non_ma():

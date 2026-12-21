@@ -20,14 +20,16 @@ def _c1_sum(inv: Invoice) -> list[Flag]:
     return []
 
 
-def _c2_rate(inv: Invoice, rates: tuple[int, ...]) -> list[Flag]:
+def _c2_rate(inv: Invoice, today: date) -> list[Flag]:
     if inv.country != "MA" or inv.ht in (None, Decimal(0)) or inv.tva is None:
         return []
+    year = (inv.date or today).year
+    rates = config.vat_rates(year)
     rate = round(inv.tva / inv.ht * 100, 1)
     if any(abs(rate - r) <= Decimal("0.5") for r in rates):
         return []
     allowed = " / ".join(f"{r} %" for r in rates if r)
-    return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains : {allowed})")]
+    return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains {year} : {allowed})")]
 
 
 def _same_supplier(a: Invoice, b: Invoice) -> bool:
@@ -66,10 +68,9 @@ def _c5_date(inv: Invoice, today: date) -> list[Flag]:
     return []
 
 
-def run_checks(inv: Invoice, earlier: list[Invoice], today: date,
-               rates: tuple[int, ...] = config.VAT_RATES) -> list[Flag]:
+def run_checks(inv: Invoice, earlier: list[Invoice], today: date) -> list[Flag]:
     """Checks C1–C5 for one invoice. `earlier` = invoices already seen in this batch."""
-    return (_c1_sum(inv) + _c2_rate(inv, rates) + _c3_duplicate(inv, earlier)
+    return (_c1_sum(inv) + _c2_rate(inv, today) + _c3_duplicate(inv, earlier)
             + _c4_missing(inv) + _c5_date(inv, today))
 
 

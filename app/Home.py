@@ -20,7 +20,7 @@ with c1:
 with c2:
     html(stat("6", "règles de contrôle en Python"))
 with c3:
-    html(stat("20 / 14 / 10 / 7 %", "taux de TVA marocains vérifiés"))
+    html(stat("20 % et 10 %", "taux de TVA marocains 2026 vérifiés"))
 
 st.subheader("Comment ça marche")
 a, b, c = st.columns(3)

@@ -1,0 +1,17 @@
+{
+  "n": 50,
+  "not_run": 0,
+  "read_failed": 0,
+  "field_n": {
+    "total": 41
+  },
+  "per_field": {
+    "total": 95.1
+  },
+  "all_fields": 95.1,
+  "set": "rvl",
+  "reader": "ai",
+  "model": "gemini-3.5-flash-lite",
+  "stopped_early": null,
+  "limit": null
+}

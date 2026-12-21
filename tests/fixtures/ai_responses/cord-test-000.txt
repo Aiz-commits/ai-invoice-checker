@@ -1,0 +1,12 @@
+{
+  "supplier": "CGV Cinemas",
+  "invoice_number": null,
+  "date": null,
+  "ht": "60.000",
+  "tva": "5.455",
+  "ttc": "60.000",
+  "vat_rate": null,
+  "currency": "IDR",
+  "country": "ID",
+  "raw_text": "CGV CINEMAS\n901016\t-TICKET CP\n2\t60.000\t60.000\nTOTAL DISC $\t-60.000\nTAX\t5.455\nSubtotal\t60.000\nTOTAL (Qty 2.00) 60.000\n- EDC CIMB NIAGA No: xx7730\t60.000\nCUSTOMER INFO"
+}

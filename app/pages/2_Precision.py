@@ -12,8 +12,8 @@ page_header("Précision mesurée", "Test sur des reçus publics réels, avec des
 DATASETS = [
     ("cord", "CORD : 200 reçus de restaurants (Indonésie)", "Test principal. % de champs lus exactement justes."),
     ("sroie", "SROIE : 626 reçus de magasins (Malaisie)", "Second test. % de champs lus exactement justes."),
-    ("rvl", "RVL-CDIP : vieilles factures scannées", "Contrôle exploratoire : totaux lus à la main avant l'IA "
-     "(41 pages avec un total clair, sur 50)."),
+    ("rvl", "RVL-CDIP : vieilles factures scannées", "Contrôle exploratoire : 41 pages avec un total clair, "
+     "sur 50. Totaux relevés par Claude (une autre IA) et enregistrés avant le test."),
 ]
 
 runs = load_accuracy()
@@ -38,7 +38,7 @@ st.markdown(
     "- **OCR avant / après** : la première version de l'OCR était trop faible (photos brutes, libellés manquants). "
     "Elle a été corrigée après avoir vu ses scores, donc les deux résultats sont affichés.\n"
     "- **Biais possible** : l'IA a peut-être vu ces jeux publics pendant son entraînement, ce qui peut "
-    "gonfler son score. Le contrôle à la main sur RVL-CDIP sert de vérification.\n"
+    "gonfler son score. Le contrôle sur RVL-CDIP sert de vérification.\n"
     "- **Pas marocain** : CORD (Indonésie) et SROIE (Malaisie) ne sont pas marocains ; le contrôle du taux "
     "de TVA marocain n'entre pas dans le score.\n"
     "- **SROIE et RVL-CDIP** : licence non libre ou non précisée, donc seuls les scores sont publiés, jamais les images."

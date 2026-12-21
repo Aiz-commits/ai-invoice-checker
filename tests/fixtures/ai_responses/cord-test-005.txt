@@ -1,0 +1,12 @@
+{
+  "supplier": null,
+  "invoice_number": null,
+  "date": null,
+  "ht": "28.182",
+  "tva": "2.818",
+  "ttc": "31.000",
+  "vat_rate": 10.0,
+  "currency": "IDR",
+  "country": "ID",
+  "raw_text": "TRAD KY TOAST CARTE 28.182 ITEMS 1.00 SUBTTL 28.182 PB-1 10% 2.818 TOTAL 31.000 CASH 31.000"
+}

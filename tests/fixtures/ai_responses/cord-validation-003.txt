@@ -1,0 +1,12 @@
+{
+  "supplier": null,
+  "invoice_number": null,
+  "date": null,
+  "ht": "28,000",
+  "tva": "0",
+  "ttc": "28,000",
+  "vat_rate": null,
+  "currency": "IDR",
+  "country": "ID",
+  "raw_text": "1X M-Caramel Black Tea @28,000 28,000\n70%\nLess Ice\nPB1: 0\nSubtotal: 28,000\nTotal: 28,000\nCash: 28,000\nCHANGE: 0"
+}

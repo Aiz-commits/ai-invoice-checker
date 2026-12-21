@@ -100,3 +100,28 @@ def test_with_retry_does_not_retry_quota():
     with pytest.raises(RuntimeError):
         with_retry(quota, tries=5, base_wait=1, sleep=lambda s: None)
     assert len(calls) == 1
+
+
+def test_with_retry_waits_a_minute_on_the_per_minute_limit():
+    from invoice_robot.reader.ai import with_retry
+    waits, calls = [], []
+
+    def busy():
+        calls.append(1)
+        if len(calls) < 3:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED quotaId GenerateRequestsPerMinutePerProjectPerModel-FreeTier")
+        return "ok"
+    assert with_retry(busy, base_wait=1, sleep=waits.append) == "ok"
+    assert waits == [60, 60]
+
+
+def test_with_retry_stops_at_once_when_the_daily_limit_is_also_hit():
+    from invoice_robot.reader.ai import with_retry
+    calls = []
+
+    def quota():
+        calls.append(1)
+        raise RuntimeError("429 RequestsPerMinute ... GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    with pytest.raises(RuntimeError):
+        with_retry(quota, sleep=lambda s: None)
+    assert len(calls) == 1

@@ -67,7 +67,7 @@ def main() -> None:
                 inv = with_retry(lambda: reader.read(sample.image_path)) if args.reader == "ai" else reader.read(sample.image_path)
             except Exception as exc:  # quota / network: stop, keep what we have
                 stopped = f"{type(exc).__name__}: {exc}"[:300]
-                print(f"Stopped at {sample.id}: {stopped}")
+                print(f"Stopped at {sample.id}: {type(exc).__name__}: {exc}")
                 break
             preds[sample.id] = inv
             out.write(json.dumps({"id": sample.id, "invoice": invoice_to_json(inv)}, ensure_ascii=False) + "\n")

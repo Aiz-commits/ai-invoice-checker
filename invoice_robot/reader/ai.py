@@ -59,19 +59,31 @@ def _to_invoice(data: dict, pages: int) -> Invoice:
 
 
 OVERLOAD_MARKERS = ("503", "UNAVAILABLE", "overloaded")
+MINUTE_WAIT = 60
+
+
+def _retry_wait(message: str, overload_wait: float) -> float | None:
+    """Seconds to wait before a retry, or None when retrying is pointless (daily quota, bad key...)."""
+    if "PerDay" in message:
+        return None
+    if "PerMinute" in message:
+        return MINUTE_WAIT
+    return overload_wait if any(m in message for m in OVERLOAD_MARKERS) else None
 
 
 def with_retry(fn, *, tries: int = 6, base_wait: float = 30, sleep=time.sleep):
-    """Call fn(); on a temporary server overload (503) wait base_wait, 2x, 4x... and retry.
+    """Call fn(); on a temporary server overload (503) wait base_wait, 2x, 4x... and retry;
+    on the per-minute limit wait a minute and retry.
 
-    Anything else (quota 429, bad key, network) is raised at once so the caller can stop cleanly."""
+    Anything else (daily quota, bad key, network) is raised at once so the caller can stop cleanly."""
     for attempt in range(tries):
         try:
             return fn()
         except Exception as exc:
-            if attempt == tries - 1 or not any(m in str(exc) for m in OVERLOAD_MARKERS):
+            wait = _retry_wait(str(exc), base_wait * 2 ** attempt)
+            if attempt == tries - 1 or wait is None:
                 raise
-            sleep(base_wait * 2 ** attempt)
+            sleep(wait)
 
 
 class AIReader:

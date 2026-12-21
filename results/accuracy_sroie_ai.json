@@ -1,0 +1,22 @@
+{
+  "n": 626,
+  "not_run": 0,
+  "read_failed": 0,
+  "field_n": {
+    "company": 626,
+    "date": 626,
+    "total": 625
+  },
+  "per_field": {
+    "company": 88.5,
+    "date": 95.8,
+    "total": 97.9
+  },
+  "all_fields": 83.9,
+  "company_similar_pct": 92.2,
+  "set": "sroie",
+  "reader": "ai",
+  "model": "gemini-3.5-flash-lite",
+  "stopped_early": null,
+  "limit": null
+}

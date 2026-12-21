@@ -16,7 +16,7 @@ cord_ai = runs.get(("cord", "ai"))
 c1, c2, c3 = st.columns(3)
 with c1:
     total = cord_ai["per_field"].get("total") if cord_ai else None
-    html(stat(f"{total} %" if total is not None else "En cours", "TTC lu juste (test CORD, IA)"))
+    html(stat(f"{total} %" if total is not None else "En cours", "TTC lu juste par l'IA (193 reçus publics, Indonésie)"))
 with c2:
     html(stat("6", "règles de contrôle en Python"))
 with c3:

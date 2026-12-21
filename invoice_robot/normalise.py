@@ -27,6 +27,7 @@ def parse_amount(text: str | None) -> Decimal | None:
         return None
     s = str(text).replace("\u00a0", " ").replace("\u202f", " ")
     negative = "-" in s.split(next((c for c in s if c.isdigit()), "\0"))[0]
+    negative = negative or bool(re.search(r"\d\s*-\s*$", s))  # credit printed as '1,487.89-'
     body = re.sub(r"[^\d.,]", "", s)
     if not re.search(r"\d", body):
         return None

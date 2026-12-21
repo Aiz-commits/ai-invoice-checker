@@ -43,3 +43,13 @@ def test_parse_date(raw, expected):
 def test_normalise_name():
     assert normalise_name("  SARL Atlas, S.A. ") == "sarl atlas sa"
     assert normalise_name(None) == ""
+
+
+def test_trailing_minus_is_a_credit_but_dash_cents_is_not():
+    from decimal import Decimal
+
+    from invoice_robot.normalise import parse_amount
+    assert parse_amount("1,487.89-") == Decimal("-1487.89")
+    assert parse_amount("$ 1,487.89 -") == Decimal("-1487.89")
+    assert parse_amount("1.740,-") == Decimal("1740.00")  # Belgian/Dutch 'no cents'
+    assert parse_amount("31.000") == Decimal("31000.00")

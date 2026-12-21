@@ -17,11 +17,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from invoice_robot import config  # noqa: E402
-from invoice_robot.datasets import load_cord, load_sroie  # noqa: E402
+from invoice_robot.datasets import load_cord, load_rvl_labelled, load_sroie  # noqa: E402
 from invoice_robot.reader.ai import with_retry  # noqa: E402
 from invoice_robot.evaluate import invoice_from_json, invoice_to_json, score  # noqa: E402
 
-FIELDS = {"cord": ["subtotal", "tax", "total"], "sroie": ["company", "date", "total"]}
+FIELDS = {"cord": ["subtotal", "tax", "total"], "sroie": ["company", "date", "total"], "rvl": ["total"]}
 
 
 def make_reader(name: str):
@@ -41,13 +41,14 @@ def make_reader(name: str):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=["cord", "sroie"], required=True)
+    ap.add_argument("--set", choices=["cord", "sroie", "rvl"], required=True)
     ap.add_argument("--reader", choices=["ai", "ocr"], required=True)
     ap.add_argument("--limit", type=int)
     ap.add_argument("--delay", type=float, default=6.0, help="seconds between AI calls (free-tier rate limit)")
     args = ap.parse_args()
 
-    samples = load_cord(limit=args.limit) if args.set == "cord" else load_sroie(limit=args.limit)
+    loader = {"cord": load_cord, "sroie": load_sroie, "rvl": load_rvl_labelled}[args.set]
+    samples = loader(limit=args.limit)
     raw = ROOT / "results" / "raw" / f"{args.set}_{args.reader}.jsonl"
     raw.parent.mkdir(parents=True, exist_ok=True)
     preds = {}

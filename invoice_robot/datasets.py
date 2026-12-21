@@ -20,6 +20,14 @@ SROIE_FILES = [
     "data/train-00001-of-00002-0456f9e2e5b319c7.parquet",
 ]
 
+RVL_REPO = "jordyvl/rvl_cdip_100_examples_per_class"
+RVL_FILES = [
+    "data/test-00000-of-00001-d5e0db6590d27073.parquet",
+    "data/validation-00000-of-00001-00031909a6e73300.parquet",
+]
+RVL_INVOICE = 11
+RVL_LABELS = RAW.parent.parent / "results" / "rvl_hand_labels.json"
+
 
 @dataclass
 class Sample:
@@ -95,20 +103,27 @@ def load_sroie(limit: int | None = None) -> list[Sample]:
 
 
 def load_rvl_invoices(n: int = 50) -> list[Sample]:
-    """Stream RVL-CDIP and keep the first n 'invoice' (label 11) images. No labels: checked by hand."""
-    from datasets import load_dataset
+    """The first n 'invoice' pages (label 11) of a small RVL-CDIP copy. No labels: checked by hand.
 
-    stream = load_dataset("aharley/rvl_cdip", split="test", streaming=True)
+    The original repo is one 38 GB archive, so we use a public 88 MB sample of its test + validation splits."""
+    import pyarrow.parquet as pq
+
     samples: list[Sample] = []
-    for row in stream:
-        if row["label"] != 11:
-            continue
-        sid = f"rvl-{len(samples):03d}"
-        path = RAW / "rvl" / "images" / f"{sid}.png"
-        if not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            row["image"].convert("RGB").save(path)
-        samples.append(Sample(sid, path, {}))
-        if len(samples) >= n:
-            break
-    return samples
+    for filename in RVL_FILES:
+        for row in pq.read_table(_download(RVL_REPO, filename, "rvl")).to_pylist():
+            if row["label"] != RVL_INVOICE:
+                continue
+            sid = f"rvl-{len(samples):03d}"
+            img = _save_image(row["image"]["bytes"], RAW / "rvl" / "images" / f"{sid}.png")
+            samples.append(Sample(sid, img, {}))
+    return samples[:n]
+
+
+def load_rvl_labelled(limit: int | None = None, labels_file: Path = RVL_LABELS) -> list[Sample]:
+    """RVL invoices with the hand-read totals. Pages without a clear printed total keep empty labels."""
+    totals = json.loads(labels_file.read_text(encoding="utf-8"))["total"]
+    samples = load_rvl_invoices()
+    for s in samples:
+        if s.id in totals:
+            s.labels = {"total": totals[s.id]}
+    return samples[:limit] if limit else samples

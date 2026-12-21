@@ -47,3 +47,17 @@ def test_alert_level_is_french_in_excel():
     res = [Result("a.png", inv, [Flag("C4", "warn", "Champ manquant : date"), Flag("C1", "error", "x")], "error")]
     ws = load_workbook(io.BytesIO(to_excel(res)))["Alertes"]
     assert [ws.cell(2, 3).value, ws.cell(3, 3).value] == ["À vérifier", "Erreur"]
+
+
+def test_text_starting_with_equals_is_never_a_formula():
+    import io
+
+    from openpyxl import load_workbook
+
+    from invoice_robot.export import to_excel
+    from invoice_robot.models import Flag, Invoice, Result
+    inv = Invoice('=HYPERLINK("http://x","y")', "=1+1", None, None, None, None, None, None, None)
+    wb = load_workbook(io.BytesIO(to_excel([Result("=a.pdf", inv, [Flag("C4", "warn", "=2+2")], "warn")])))
+    assert [c.data_type for c in wb["Factures"][2][:3]] == ["s", "s", "s"]
+    assert wb["Factures"]["B2"].value == '=HYPERLINK("http://x","y")'
+    assert wb["Alertes"]["D2"].data_type == "s"

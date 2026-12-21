@@ -59,7 +59,37 @@ def load_accuracy() -> list[dict]:
     out = []
     for path in sorted((ROOT / "results").glob("accuracy_*.json")):
         try:
-            out.append(json.loads(path.read_text(encoding="utf-8")))
+            run = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
+        run["version"] = "v1" if path.stem.endswith("_v1") else ""
+        out.append(run)
+    return out
+
+
+FIELD_FR = {"subtotal": "Sous-total", "tax": "Taxe", "total": "Total", "company": "Fournisseur", "date": "Date"}
+READER_FR = {("ai", ""): "IA (Gemini)", ("ocr", ""): "OCR simple, après correction",
+             ("ocr", "v1"): "OCR simple, avant correction"}
+
+
+def accuracy_rows(runs: list[dict], dataset: str) -> list[dict]:
+    """One row per reader for a dataset: AI first, then the OCR baseline after and before its fix."""
+    order = list(READER_FR)
+    chosen = sorted((r for r in runs if r["set"] == dataset and (r["reader"], r["version"]) in READER_FR),
+                    key=lambda r: order.index((r["reader"], r["version"])))
+    return [{"Lecteur": READER_FR[(r["reader"], r["version"])],
+             **{FIELD_FR.get(f, f): pct for f, pct in r["per_field"].items()},
+             "Tout juste": r["all_fields"], "Reçus lus": r["n"]} for r in chosen]
+
+
+def unique_names(names: list[str]) -> list[str]:
+    """'a.pdf', 'a.pdf' -> 'a.pdf', 'a (2).pdf', so two uploads never share a name."""
+    used: set[str] = set()
+    out = []
+    for name in names:
+        path, new, i = Path(name), name, 2
+        while new in used:
+            new, i = f"{path.stem} ({i}){path.suffix}", i + 1
+        used.add(new)
+        out.append(new)
     return out

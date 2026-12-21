@@ -11,7 +11,7 @@ html(hero("Automatisation comptable", "Vos factures, lues et ", "vérifiées", "
           "Déposez des factures (PDF ou photo). L'IA lit les montants, Python vérifie les calculs "
           "et la TVA marocaine, et vous téléchargez un fichier Excel propre. Vous ne vérifiez que les alertes."))
 
-runs = {(r["set"], r["reader"]): r for r in load_accuracy()}
+runs = {(r["set"], r["reader"]): r for r in load_accuracy() if not r["version"]}
 cord_ai = runs.get(("cord", "ai"))
 c1, c2, c3 = st.columns(3)
 with c1:

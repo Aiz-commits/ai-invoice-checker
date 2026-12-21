@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 import common  # noqa: F401
-from common import BRAND, BRAND_SUB, STATUS_ICON, available_readers, make_reader
+from common import BRAND, BRAND_SUB, STATUS_ICON, available_readers, make_reader, unique_names
 from style import apply_style, html, page_header, stat
 
 from invoice_robot.export import to_excel
@@ -14,7 +14,7 @@ from invoice_robot.pipeline import process_files
 
 st.set_page_config(page_title="Analyser — Invoice Robot", page_icon="🧾", layout="wide")
 apply_style(BRAND, BRAND_SUB)
-page_header("Analyser des factures", "PDF, JPG ou PNG. Les fichiers restent en mémoire le temps de l'analyse, puis sont supprimés.")
+page_header("Analyser des factures", "PDF, JPG ou PNG. L'application supprime les fichiers après l'analyse.")
 
 readers = available_readers()
 if not readers:
@@ -23,13 +23,16 @@ if not readers:
     st.stop()
 
 label = st.radio("Lecteur", list(readers), horizontal=True)
+if readers[label] == "ai":
+    st.warning("Avec l'IA, l'image de chaque facture est envoyée à Google (Gemini, offre gratuite), qui peut s'en servir "
+               "pour améliorer ses produits. N'envoyez pas de facture confidentielle sans accord écrit.")
 files = st.file_uploader("Déposer vos factures", type=["pdf", "jpg", "jpeg", "png"], accept_multiple_files=True)
 
 if files and st.button("Analyser", type="primary"):
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
-        for i, f in enumerate(files):
-            p = Path(tmp) / f"{i:03d}_{Path(f.name).name}"
+        for f, name in zip(files, unique_names([Path(f.name).name for f in files])):
+            p = Path(tmp) / name
             p.write_bytes(f.getvalue())
             paths.append(p)
         with st.spinner(f"Lecture de {len(paths)} facture(s)…"):
@@ -41,10 +44,8 @@ if files and st.button("Analyser", type="primary"):
                 images[r.file_name] = load_first_page(p)[0]
             except Exception:
                 pass
-    for r in results:
-        r.file_name = r.file_name.split("_", 1)[1] if "_" in r.file_name else r.file_name
     st.session_state["results"] = results
-    st.session_state["images"] = {k.split("_", 1)[-1]: v for k, v in images.items()}
+    st.session_state["images"] = images
 
 results = st.session_state.get("results")
 if not results:

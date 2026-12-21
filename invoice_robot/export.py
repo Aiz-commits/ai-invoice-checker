@@ -18,6 +18,14 @@ def _num(value):
     return float(value) if value is not None else None
 
 
+def _append(ws, values):
+    """Add a row; text read from a document stays text, even if it starts with '=' (no Excel formulas)."""
+    ws.append(values)
+    for cell in ws[ws.max_row]:
+        if cell.data_type == "f":
+            cell.data_type = "s"
+
+
 def _bold_header(ws, header):
     ws.append(header)
     for cell in ws[1]:
@@ -31,7 +39,7 @@ def to_excel(results: list[Result]) -> bytes:
     _bold_header(ws, HEADER)
     for r in results:
         i = r.invoice
-        ws.append([r.file_name, i.supplier, i.invoice_number, i.date, _num(i.ht), _num(i.tva), _num(i.ttc),
+        _append(ws, [r.file_name, i.supplier, i.invoice_number, i.date, _num(i.ht), _num(i.tva), _num(i.ttc),
                    _num(i.vat_rate), i.currency, STATUS_FR.get(r.status, r.status)])
         ws.cell(ws.max_row, len(HEADER)).fill = PatternFill("solid", fgColor=FILL.get(r.status, "FFFFFF"))
         for col in (5, 6, 7):
@@ -42,7 +50,7 @@ def to_excel(results: list[Result]) -> bytes:
     _bold_header(alerts, ["Fichier", "Code", "Niveau", "Message"])
     for r in results:
         for f in r.flags:
-            alerts.append([r.file_name, f.code, LEVEL_FR.get(f.level, f.level), f.message_fr])
+            _append(alerts, [r.file_name, f.code, LEVEL_FR.get(f.level, f.level), f.message_fr])
 
     summary = wb.create_sheet("Résumé")
     counts = {s: sum(r.status == s for r in results) for s in ("ok", "warn", "error")}

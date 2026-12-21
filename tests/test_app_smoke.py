@@ -14,3 +14,10 @@ def test_page_loads(page, monkeypatch):
 def test_escape_helpers():
     from app.style import card, stat
     assert "<script>" not in card("<script>", "x") and "&lt;script&gt;" in stat("<script>", "y")
+
+
+def test_ai_reader_says_files_are_sent_to_google(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    at = AppTest.from_file("../app/pages/1_Analyser.py", default_timeout=30).run()
+    assert not at.exception
+    assert any("Google" in w.value for w in at.warning)

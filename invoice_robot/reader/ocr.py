@@ -79,14 +79,24 @@ def find_tesseract() -> str | None:
     return next((p for p in WINDOWS_DEFAULTS if Path(p).is_file()), None)
 
 
-def tess_options(tessdata: Path = LOCAL_TESSDATA) -> tuple[str, str | None]:
-    """(lang, tessdata dir): French + English from the local folder when present, else English only.
+def _installed_languages() -> list[str]:
+    import pytesseract
+
+    return pytesseract.get_languages(config="")
+
+
+def tess_options(tessdata: Path = LOCAL_TESSDATA, installed=_installed_languages) -> tuple[str, str | None]:
+    """(lang, tessdata dir): French + English from the local folder, else from the system, else English only.
 
     The folder goes through TESSDATA_PREFIX, not --tessdata-dir: on Windows pytesseract keeps
     quotes around a quoted path and Tesseract then cannot open it."""
     if (tessdata / "fra.traineddata").is_file() and (tessdata / "eng.traineddata").is_file():
         return "fra+eng", str(tessdata)
-    return "eng", None
+    try:
+        has_french = {"fra", "eng"} <= set(installed())
+    except Exception:  # Tesseract missing or too old to list its languages
+        has_french = False
+    return ("fra+eng" if has_french else "eng"), None
 
 
 # psm 6 = one uniform block: keeps each receipt row (label + amount) on one line.

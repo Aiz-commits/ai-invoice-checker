@@ -115,3 +115,13 @@ def test_prepare_image_keeps_large_images():
 
     from invoice_robot.reader.ocr import prepare_image
     assert prepare_image(Image.new("RGB", (2304, 4096), "white")).size == (2304, 4096)
+
+
+def test_system_french_pack_is_used_when_there_is_no_local_folder(tmp_path):
+    from invoice_robot.reader.ocr import tess_options
+    assert tess_options(tmp_path, installed=lambda: ["eng", "fra", "osd"]) == ("fra+eng", None)
+    assert tess_options(tmp_path, installed=lambda: ["eng", "osd"]) == ("eng", None)
+
+    def broken():
+        raise RuntimeError("tesseract not found")
+    assert tess_options(tmp_path, installed=broken) == ("eng", None)

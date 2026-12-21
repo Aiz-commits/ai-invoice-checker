@@ -11,8 +11,10 @@ from invoice_robot.normalise import normalise_name
 
 
 def _c1_sum(inv: Invoice) -> list[Flag]:
-    if inv.ht is None or inv.tva is None or inv.ttc is None:
-        return []
+    if inv.ttc is None:
+        return []  # C4 already reports the missing total
+    if inv.ht is None or inv.tva is None:
+        return [Flag("C1", "warn", "HT ou TVA absent : calcul HT + TVA = TTC non contrôlé")]
     tolerance = max(Decimal("0.02"), abs(inv.ttc) * Decimal("0.001"))
     if abs(inv.ht + inv.tva - inv.ttc) > tolerance:
         return [Flag("C1", "error",
@@ -20,9 +22,21 @@ def _c1_sum(inv: Invoice) -> list[Flag]:
     return []
 
 
+def _is_moroccan(inv: Invoice) -> bool | None:
+    """True / False, or None when neither the country nor the currency was read."""
+    if inv.country:
+        return inv.country == "MA"
+    if inv.currency:
+        return inv.currency.strip(" .").upper() in {"MAD", "DH", "DHS"}
+    return None
+
+
 def _c2_rate(inv: Invoice, today: date) -> list[Flag]:
-    if inv.country != "MA" or inv.ht in (None, Decimal(0)) or inv.tva is None:
+    moroccan = _is_moroccan(inv)
+    if moroccan is False or inv.ht in (None, Decimal(0)) or inv.tva is None:
         return []
+    if moroccan is None:
+        return [Flag("C2", "warn", "Pays et devise inconnus : taux de TVA non contrôlé")]
     year = (inv.date or today).year
     rates = config.vat_rates(year)
     rate = round(inv.tva / inv.ht * 100, 1)
@@ -30,6 +44,9 @@ def _c2_rate(inv: Invoice, today: date) -> list[Flag]:
         return []
     allowed = " / ".join(f"{r} %" for r in rates if r)
     return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains {year} : {allowed})")]
+
+
+_NO_NUMBER = {"", "0", "na", "nil", "none", "null", "sn", "sans"}  # 'N/A', '-', 'null'... are not numbers
 
 
 def _same_supplier(a: Invoice, b: Invoice) -> bool:
@@ -41,8 +58,8 @@ def _c3_duplicate(inv: Invoice, earlier: list[Invoice]) -> list[Flag]:
     for other in earlier:
         if not _same_supplier(inv, other):
             continue
-        same_number = bool(inv.invoice_number) and (
-            normalise_name(inv.invoice_number) == normalise_name(other.invoice_number))
+        number = normalise_name(inv.invoice_number)
+        same_number = number not in _NO_NUMBER and number == normalise_name(other.invoice_number)
         same_date_total = (inv.date is not None and inv.ttc is not None
                            and inv.date == other.date and inv.ttc == other.ttc)
         if same_number or same_date_total:

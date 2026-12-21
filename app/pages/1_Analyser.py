@@ -16,6 +16,8 @@ st.set_page_config(page_title="Analyser — Invoice Robot", page_icon="🧾", la
 apply_style(BRAND, BRAND_SUB)
 page_header("Analyser des factures", "PDF, JPG ou PNG. L'application supprime les fichiers après l'analyse.")
 
+MAX_FILES = 20
+
 readers = available_readers()
 if not readers:
     st.warning("Mode démo : aucun lecteur n'est configuré ici (pas de clé IA ni de Tesseract). "
@@ -28,20 +30,26 @@ if readers[label] == "ai":
                "pour améliorer ses produits. N'envoyez pas de facture confidentielle sans accord écrit.")
 files = st.file_uploader("Déposer vos factures", type=["pdf", "jpg", "jpeg", "png"], accept_multiple_files=True)
 
+if files and len(files) > MAX_FILES:
+    st.error(f"Maximum {MAX_FILES} fichiers à la fois : retirez-en {len(files) - MAX_FILES}.")
+    st.stop()
+
 if files and st.button("Analyser", type="primary"):
     with tempfile.TemporaryDirectory() as tmp:
         paths = []
-        for f, name in zip(files, unique_names([Path(f.name).name for f in files])):
-            p = Path(tmp) / name
+        names = unique_names([Path(f.name).name for f in files])
+        for i, (f, name) in enumerate(zip(files, names)):
+            p = Path(tmp) / f"{i:03d}{Path(name).suffix.lower()}"  # never the visitor's file name on disk
             p.write_bytes(f.getvalue())
             paths.append(p)
         with st.spinner(f"Lecture de {len(paths)} facture(s)…"):
-            results = process_files(paths, make_reader(readers[label]), date.today())
+            results = process_files(paths, make_reader(readers[label]), date.today(), names)
         images = {}
         from invoice_robot.reader.images import load_first_page
         for p, r in zip(paths, results):
             try:
                 images[r.file_name] = load_first_page(p)[0]
+                images[r.file_name].thumbnail((1200, 1200))  # keep a small preview, not the full photo
             except Exception:
                 pass
     st.session_state["results"] = results

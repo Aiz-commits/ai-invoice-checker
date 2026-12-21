@@ -38,11 +38,21 @@ def parse_ai_json(text: str | None) -> dict | None:
 
 
 def _str(value) -> str | None:
-    return None if value in (None, "") else str(value)
+    """Text or number as text; anything else (list, object, true/false) counts as not read."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)) or value == "":
+        return None
+    return str(value)
+
+
+def _country(value) -> str | None:
+    """2-letter code, or None when the AI did not give one."""
+    name = (_str(value) or "").strip().upper()
+    if name in {"MAROC", "MOROCCO", "MAR"}:
+        return "MA"
+    return name if len(name) == 2 else None
 
 
 def _to_invoice(data: dict, pages: int) -> Invoice:
-    country = _str(data.get("country"))
     return Invoice(
         supplier=_str(data.get("supplier")),
         invoice_number=_str(data.get("invoice_number")),
@@ -52,7 +62,7 @@ def _to_invoice(data: dict, pages: int) -> Invoice:
         ttc=parse_amount(_str(data.get("ttc"))),
         vat_rate=parse_amount(_str(data.get("vat_rate"))),
         currency=_str(data.get("currency")),
-        country=country.upper()[:2] if country else None,
+        country=_country(data.get("country")),
         source_text=_str(data.get("raw_text")),
         pages_total=pages,
     )

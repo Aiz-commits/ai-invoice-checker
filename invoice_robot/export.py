@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Font, PatternFill
 
 from invoice_robot.models import Result
@@ -20,7 +21,7 @@ def _num(value):
 
 def _append(ws, values):
     """Add a row; text read from a document stays text, even if it starts with '=' (no Excel formulas)."""
-    ws.append(values)
+    ws.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
     for cell in ws[ws.max_row]:
         if cell.data_type == "f":
             cell.data_type = "s"

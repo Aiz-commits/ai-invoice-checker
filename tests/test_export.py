@@ -61,3 +61,9 @@ def test_text_starting_with_equals_is_never_a_formula():
     assert [c.data_type for c in wb["Factures"][2][:3]] == ["s", "s", "s"]
     assert wb["Factures"]["B2"].value == '=HYPERLINK("http://x","y")'
     assert wb["Alertes"]["D2"].data_type == "s"
+
+
+def test_control_characters_do_not_block_the_excel():
+    from invoice_robot.export import to_excel
+    from invoice_robot.models import Invoice, Result
+    assert to_excel([Result("a.pdf", Invoice("Atlas\x02 SARL", None, None, None, None, None, None, None, None), [], "ok")])

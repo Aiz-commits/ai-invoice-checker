@@ -125,3 +125,14 @@ def test_with_retry_stops_at_once_when_the_daily_limit_is_also_hit():
     with pytest.raises(RuntimeError):
         with_retry(quota, sleep=lambda s: None)
     assert len(calls) == 1
+
+
+def test_country_names_and_wrong_types_from_the_ai():
+    from invoice_robot.reader.ai import KEYS, _to_invoice
+
+    def read(**kw):
+        return _to_invoice({**dict.fromkeys(KEYS), **kw}, 1)
+    assert [read(country=c).country for c in ("Morocco", "maroc", "MAR", "ma", "FR", "Germany", None)] == [
+        "MA", "MA", "MA", "MA", "FR", None, None]
+    odd = read(ttc=["1 200,00", "100,00"], supplier={"name": "Atlas"}, invoice_number=1042, ht=1000.5)
+    assert odd.ttc is None and odd.supplier is None and odd.invoice_number == "1042" and str(odd.ht) == "1000.50"

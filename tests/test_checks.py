@@ -90,7 +90,22 @@ def test_c5_future_and_too_old():
 
 def test_missing_amounts_do_not_crash():
     flags = run_checks(inv(ht=None, tva=None), [], TODAY)
-    assert "C1" not in codes(flags) and "C2" not in codes(flags)
+    assert "C2" not in codes(flags)
+    assert [f.level for f in flags if f.code == "C1"] == ["warn"] and "non contrôlé" in flags[0].message_fr
+
+
+def test_c2_uses_the_currency_when_the_country_is_unknown():
+    bad = dict(tva=D("130.00"), ttc=D("1130.00"), country=None)
+    assert "taux marocains" in run_checks(inv(currency="MAD", **bad), [], TODAY)[0].message_fr
+    assert "C2" not in codes(run_checks(inv(currency="EUR", **bad), [], TODAY))
+    unknown = [f for f in run_checks(inv(currency=None, **bad), [], TODAY) if f.code == "C2"]
+    assert unknown and "non contrôlé" in unknown[0].message_fr
+
+
+def test_c3_placeholder_numbers_are_not_duplicates():
+    for number in ("N/A", "-", "null", "0"):
+        other = inv(invoice_number=number, date=date(2026, 11, 1), ttc=D("5.00"))
+        assert "C3" not in codes(run_checks(inv(invoice_number=number), [other], TODAY)), number
 
 
 def test_status():

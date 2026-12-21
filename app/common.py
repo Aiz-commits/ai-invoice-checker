@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,6 +45,17 @@ def available_readers() -> dict[str, str]:
     return readers
 
 
+class PatientReader:
+    """Short retries in the app when Gemini is busy (the test script waits longer)."""
+
+    def __init__(self, reader, sleep=time.sleep):
+        self.reader, self.sleep = reader, sleep
+
+    def read(self, path):
+        from invoice_robot.reader.ai import with_retry
+        return with_retry(lambda: self.reader.read(path), tries=3, base_wait=3, sleep=self.sleep)
+
+
 def make_reader(kind: str):
     if kind == "ocr":
         from invoice_robot.reader.ocr import OCRReader
@@ -52,7 +64,7 @@ def make_reader(kind: str):
 
     from invoice_robot import config
     from invoice_robot.reader.ai import AIReader
-    return AIReader(genai.Client(api_key=_secret("GEMINI_API_KEY")), config.GEMINI_MODEL)
+    return PatientReader(AIReader(genai.Client(api_key=_secret("GEMINI_API_KEY")), config.GEMINI_MODEL))
 
 
 def load_accuracy() -> list[dict]:
@@ -79,7 +91,14 @@ def accuracy_rows(runs: list[dict], dataset: str) -> list[dict]:
                     key=lambda r: order.index((r["reader"], r["version"])))
     return [{"Lecteur": READER_FR[(r["reader"], r["version"])],
              **{FIELD_FR.get(f, f): pct for f, pct in r["per_field"].items()},
-             "Tout juste": r["all_fields"], "Reçus lus": r["n"]} for r in chosen]
+             **({"Fournisseur (presque pareil)": r["company_similar_pct"]} if "company_similar_pct" in r else {}),
+             "Tout juste": r["all_fields"], "Documents lus": r["n"]} for r in chosen]
+
+
+def field_counts(runs: list[dict], dataset: str) -> str:
+    """'Total : 193 · Taxe : 90' = how many documents have a label for each field."""
+    run = next((r for r in runs if r["set"] == dataset and not r["not_run"]), None)
+    return " · ".join(f"{FIELD_FR.get(f, f)} : {n}" for f, n in (run or {}).get("field_n", {}).items())
 
 
 def unique_names(names: list[str]) -> list[str]:
@@ -88,8 +107,8 @@ def unique_names(names: list[str]) -> list[str]:
     out = []
     for name in names:
         path, new, i = Path(name), name, 2
-        while new in used:
+        while new.lower() in used:  # Windows treats A.pdf and a.pdf as the same file
             new, i = f"{path.stem} ({i}){path.suffix}", i + 1
-        used.add(new)
+        used.add(new.lower())
         out.append(new)
     return out

@@ -8,7 +8,7 @@ from invoice_robot.pipeline import c6_flags, process_files
 
 TODAY = date(2026, 12, 20)
 GOOD = Invoice("SARL Atlas", "F-1", date(2026, 12, 1), D("1000.00"), D("200.00"), D("1200.00"),
-               None, "MAD", "MA", source_text="SARL Atlas F-1 TOTAL TTC 1 200,00")
+               None, "MAD", "MA", source_text="SARL Atlas F-1 HT 1 000,00 TVA 200,00 TOTAL TTC 1 200,00")
 
 
 class FakeReader:
@@ -59,10 +59,53 @@ def test_total_not_in_text_is_c6():
 
 def test_total_found_with_other_formatting():
     for text in ("TOTAL 1200.00", "TOTAL 1.200,00", "TOTAL 1 200,00", "TOTAL 1200"):
-        assert c6_flags(replace(GOOD, source_text=text)) == []
+        assert c6_flags(replace(GOOD, ht=None, tva=None, source_text=text)) == []
 
 
 def test_failed_read_is_c6_not_c4():
     bad = Invoice(None, None, None, None, None, None, None, None, None, read_ok=False)
     [r] = process_files(paths(1), FakeReader([bad]), TODAY)
     assert [f.code for f in r.flags] == ["C6"]
+
+
+def test_no_source_text_or_invented_amounts_are_never_ok():
+    assert [f.code for f in c6_flags(replace(GOOD, source_text=None))] == ["C6"]
+    assert [f.code for f in c6_flags(replace(GOOD, source_text="  "))] == ["C6"]
+    [flag] = c6_flags(replace(GOOD, source_text="Total 1 200,00"))
+    assert "HT" in flag.message_fr and "TTC" not in flag.message_fr
+    assert c6_flags(replace(GOOD, tva=D("0"), ht=D("1200"), source_text="Total 1 200,00")) == []
+
+
+class CountingReader(FakeReader):
+    calls = 0
+
+    def read(self, path):
+        self.calls += 1
+        return super().read(path)
+
+
+def test_same_file_twice_is_a_duplicate_even_when_nothing_else_was_read(tmp_path):
+    a, b = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    a.write_bytes(b"same")
+    b.write_bytes(b"same")
+    reader = CountingReader([replace(GOOD, supplier=None, invoice_number=None, date=None)])
+    first, second = process_files([a, b], reader, TODAY)
+    assert second.status == "error" and "C3" in {f.code for f in second.flags}
+    assert second.invoice.ttc == first.invoice.ttc and reader.calls == 1
+
+
+def test_daily_quota_stops_calling_and_marks_the_rest():
+    reader = CountingReader([GOOD, Exception("429 GenerateRequestsPerDayPerProjectPerModel-FreeTier")])
+    results = process_files(paths(5), reader, TODAY)
+    assert reader.calls == 2 and results[0].status == "ok"
+    assert all("quota" in r.flags[0].message_fr for r in results[1:])
+
+
+def test_a_crash_inside_the_checks_does_not_stop_the_batch():
+    monster = replace(GOOD, invoice_number="F-9", date=None, ht=D("0.01"), tva=D("9" * 26))
+    results = process_files(paths(2), FakeReader([monster, GOOD]), TODAY)
+    assert len(results) == 2 and results[0].status != "ok" and results[1].status == "ok"
+
+
+def test_display_names_can_differ_from_the_files_on_disk():
+    assert process_files(paths(1), FakeReader([GOOD]), TODAY, names=["Facture.pdf"])[0].file_name == "Facture.pdf"

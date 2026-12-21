@@ -12,3 +12,4 @@ showErrorDetails = "none"
 
 [server]
 enableXsrfProtection = true
+maxUploadSize = 10

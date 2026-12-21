@@ -4,6 +4,7 @@ pytesseract
 pypdfium2
 pillow
 openpyxl
-datasets
+huggingface_hub
+pyarrow
 python-dotenv
 pytest

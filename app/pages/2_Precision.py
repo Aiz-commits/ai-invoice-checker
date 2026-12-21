@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 import common  # noqa: F401
-from common import BRAND, BRAND_SUB, FIELD_FR, accuracy_rows, load_accuracy
+from common import BRAND, BRAND_SUB, FIELD_FR, accuracy_rows, field_counts, load_accuracy
 from style import apply_style, page_header
 
 st.set_page_config(page_title="Précision — Invoice Robot", page_icon="🧾", layout="wide")
@@ -30,13 +30,14 @@ else:
             if r["set"] == dataset and r["not_run"]:
                 st.warning(f"Test arrêté avant la fin : {r['not_run']} documents non lus.")
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True, column_config={
-            c: st.column_config.NumberColumn(c, format="%.1f %%") for c in [*FIELD_FR.values(), "Tout juste"]})
+            c: st.column_config.NumberColumn(c, format="%.1f %%") for c in [*FIELD_FR.values(), "Fournisseur (presque pareil)", "Tout juste"]})
+        st.caption(f"Nombre de documents notés par champ : {field_counts(runs, dataset)}")
 
 st.subheader("À savoir")
 st.markdown(
     "- **Règle de comparaison** : montant ou date exactement égal après nettoyage (voir `docs/prereg.md`).\n"
     "- **OCR avant / après** : la première version de l'OCR était trop faible (photos brutes, libellés manquants). "
-    "Elle a été corrigée après avoir vu ses scores, donc les deux résultats sont affichés.\n"
+    "Elle a été corrigée après avoir vu ses scores : le second résultat est donc exploratoire, et les deux sont affichés.\n"
     "- **Biais possible** : l'IA a peut-être vu ces jeux publics pendant son entraînement, ce qui peut "
     "gonfler son score. Le contrôle sur RVL-CDIP sert de vérification.\n"
     "- **Pas marocain** : CORD (Indonésie) et SROIE (Malaisie) ne sont pas marocains ; le contrôle du taux "

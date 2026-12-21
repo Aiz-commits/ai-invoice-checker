@@ -32,3 +32,27 @@ def test_accuracy_rows_put_ai_first_then_both_ocr_versions():
 def test_unique_names_keeps_both_files_with_the_same_name():
     assert common.unique_names(["a.pdf", "b.pdf", "a.pdf", "a.pdf"]) == ["a.pdf", "b.pdf", "a (2).pdf", "a (3).pdf"]
     assert common.unique_names(["a.pdf", "a (2).pdf", "a.pdf"]) == ["a.pdf", "a (2).pdf", "a (3).pdf"]
+
+
+def test_accuracy_rows_show_how_many_documents_each_field_was_scored_on():
+    run = dict(_run("sroie", "ai", company=85.0, date=94.0), version="", field_n={"company": 626, "date": 620},
+               company_similar_pct=90.5)
+    [row] = common.accuracy_rows([run], "sroie")
+    assert row["Fournisseur (presque pareil)"] == 90.5
+    assert common.field_counts([run], "sroie") == "Fournisseur : 626 · Date : 620"
+
+
+def test_app_reader_retries_a_busy_server(monkeypatch):
+    calls = []
+
+    class Busy:
+        def read(self, path):
+            calls.append(path)
+            if len(calls) == 1:
+                raise RuntimeError("503 UNAVAILABLE")
+            return "read"
+    assert common.PatientReader(Busy(), sleep=lambda s: None).read("x") == "read" and len(calls) == 2
+
+
+def test_unique_names_ignores_case_like_windows():
+    assert common.unique_names(["Facture.pdf", "facture.pdf"]) == ["Facture.pdf", "facture (2).pdf"]

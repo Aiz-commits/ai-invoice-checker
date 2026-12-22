@@ -12,15 +12,30 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-BRAND, BRAND_SUB = "Invoice Robot", "Factures → Excel, vérifiées"
-FOOTER_LINKS = [
-    ("Projet 1 : AI Forensic Red Flags", "https://ai-forensic-red-flags.streamlit.app"),
-    ("Projet 2 : Earnings Call Tone", "https://earnings-call-tone.streamlit.app"),
-    ("GitHub", "https://github.com/Aiz-commits/ai-invoice-checker"),
-]
-FOOTER_NOTE = ("Projet portfolio d'Ilyass Aizzi. Données publiques réelles (CORD, CC BY 4.0). "
-               "L'outil aide à saisir et vérifier ; un humain valide toujours les alertes.")
-STATUS_ICON = {"ok": "✅ OK", "warn": "⚠️ À vérifier", "error": "❌ Erreur"}
+from lang import tr  # noqa: E402
+
+BRAND = "Invoice Robot"
+
+
+def footer_links() -> list[tuple[str, str]]:
+    return [(tr("Projet 1 : AI Forensic Red Flags", "Project 1: AI Forensic Red Flags"), "https://ai-forensic-red-flags.streamlit.app"),
+            (tr("Projet 2 : Earnings Call Tone", "Project 2: Earnings Call Tone"), "https://earnings-call-tone.streamlit.app"),
+            ("GitHub", "https://github.com/Aiz-commits/ai-invoice-checker")]
+
+
+def footer_note() -> str:
+    return tr("Projet portfolio d'Ilyass Aizzi. Données publiques réelles (CORD, CC BY 4.0). "
+              "L'outil aide à saisir et vérifier ; un humain valide toujours les alertes.",
+              "Portfolio project by Ilyass Aizzi. Real public data (CORD, CC BY 4.0). "
+              "The tool helps with data entry and checking; a person always reviews the alerts.")
+
+
+def status_label(status: str) -> str:
+    return {"ok": "✅ OK", "warn": tr("⚠️ À vérifier", "⚠️ To check"), "error": tr("❌ Erreur", "❌ Error")}.get(status, status)
+
+
+def reader_label(reader: str) -> str:
+    return {"ai": tr("IA (Gemini)", "AI (Gemini)"), "ocr": tr("OCR simple (Tesseract)", "Basic OCR (Tesseract)")}[reader]
 
 
 def _secret(name: str) -> str | None:
@@ -34,14 +49,14 @@ def _secret(name: str) -> str | None:
         return None
 
 
-def available_readers() -> dict[str, str]:
-    """Label -> reader id, only for readers that can run here."""
-    readers = {}
+def available_readers() -> list[str]:
+    """Only the readers that can run here."""
+    readers = []
     if _secret("GEMINI_API_KEY"):
-        readers["IA (Gemini)"] = "ai"
+        readers.append("ai")
     from invoice_robot.reader.ocr import find_tesseract
     if find_tesseract():
-        readers["OCR simple (Tesseract)"] = "ocr"
+        readers.append("ocr")
     return readers
 
 
@@ -79,26 +94,33 @@ def load_accuracy() -> list[dict]:
     return out
 
 
-FIELD_FR = {"subtotal": "Sous-total", "tax": "Taxe", "total": "Total", "company": "Fournisseur", "date": "Date"}
-READER_FR = {("ai", ""): "IA (Gemini)", ("ocr", ""): "OCR simple, après correction",
-             ("ocr", "v1"): "OCR simple, avant correction"}
+def field_label(field: str) -> str:
+    return {"subtotal": tr("Sous-total", "Subtotal"), "tax": tr("Taxe", "Tax"), "total": "Total",
+            "company": tr("Fournisseur", "Supplier"), "date": "Date"}.get(field, field)
+
+
+def reader_labels() -> dict[tuple[str, str], str]:
+    return {("ai", ""): tr("IA (Gemini)", "AI (Gemini)"),
+            ("ocr", ""): tr("OCR simple, après correction", "Basic OCR, after its fix"),
+            ("ocr", "v1"): tr("OCR simple, avant correction", "Basic OCR, before its fix")}
 
 
 def accuracy_rows(runs: list[dict], dataset: str) -> list[dict]:
     """One row per reader for a dataset: AI first, then the OCR baseline after and before its fix."""
-    order = list(READER_FR)
-    chosen = sorted((r for r in runs if r["set"] == dataset and (r["reader"], r["version"]) in READER_FR),
+    labels = reader_labels()
+    order = list(labels)
+    chosen = sorted((r for r in runs if r["set"] == dataset and (r["reader"], r["version"]) in labels),
                     key=lambda r: order.index((r["reader"], r["version"])))
-    return [{"Lecteur": READER_FR[(r["reader"], r["version"])], "Tout juste": r["all_fields"],
-             **{FIELD_FR.get(f, f): pct for f, pct in r["per_field"].items()},
-             **({"Fournisseur (presque pareil)": r["company_similar_pct"]} if "company_similar_pct" in r else {}),
-             "Documents lus": r["n"]} for r in chosen]
+    return [{tr("Lecteur", "Reader"): labels[(r["reader"], r["version"])], tr("Tout juste", "All right"): r["all_fields"],
+             **{field_label(f): pct for f, pct in r["per_field"].items()},
+             **({tr("Fournisseur (presque pareil)", "Supplier (nearly the same)"): r["company_similar_pct"]} if "company_similar_pct" in r else {}),
+             tr("Documents lus", "Documents read"): r["n"]} for r in chosen]
 
 
 def field_counts(runs: list[dict], dataset: str) -> str:
     """'Total : 193 · Taxe : 90' = how many documents have a label for each field."""
     run = next((r for r in runs if r["set"] == dataset and not r["not_run"]), None)
-    return " · ".join(f"{FIELD_FR.get(f, f)} : {n}" for f, n in (run or {}).get("field_n", {}).items())
+    return " · ".join(f"{field_label(f)}{tr(' :', ':')} {n}" for f, n in (run or {}).get("field_n", {}).items())
 
 
 def unique_names(names: list[str]) -> list[str]:

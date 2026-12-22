@@ -4,6 +4,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 import common  # noqa: E402
+import lang  # noqa: E402
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def french(monkeypatch):
+    monkeypatch.setattr(lang, "current", lambda: "fr")
 
 
 def _run(set_, reader, **per_field):
@@ -64,4 +71,4 @@ def test_all_right_score_comes_right_after_the_reader_name():
 
 
 def test_github_link_opens_the_project():
-    assert dict(common.FOOTER_LINKS)["GitHub"] == "https://github.com/Aiz-commits/ai-invoice-checker"
+    assert dict(common.footer_links())["GitHub"] == "https://github.com/Aiz-commits/ai-invoice-checker"

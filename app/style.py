@@ -10,7 +10,7 @@ BLUE, INK, MUTED, GRID, BG = "#1D4ED8", "#0F172A", "#64748B", "#E2E8F0", "#FFFFF
 
 CSS = """
 <style>
-.block-container {max-width: 1080px; padding-top: 2.2rem; padding-bottom: 3rem;}
+.block-container {max-width: 1080px; padding-top: 4.2rem; padding-bottom: 3rem;}
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.015em;}
 [data-testid="stSidebar"] {border-right: 1px solid #E2E8F0;}
@@ -40,7 +40,7 @@ h1, h2, h3 {letter-spacing: -0.015em;}
 .aic-brand {font-weight: 750; font-size: 1.1rem; color: #0F172A; margin-bottom: 0.1rem;}
 .aic-brand-sub {color: #64748B; font-size: 0.82rem; margin-bottom: 0.6rem;}
 @media (max-width: 640px) {
-  .block-container {padding-top: 3.6rem;}
+  .block-container {padding-top: 4.2rem;}
   .aic-sub {font-size: 1rem;}
 }
 </style>

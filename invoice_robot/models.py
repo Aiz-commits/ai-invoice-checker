@@ -28,6 +28,10 @@ class Flag:
     code: str                          # C1..C6, or P1 for page info
     level: Literal["warn", "error"]
     message_fr: str
+    message_en: str = ""
+
+    def message(self, lang: str = "fr") -> str:
+        return self.message_en if lang == "en" and self.message_en else self.message_fr
 
 
 @dataclass

@@ -1,7 +1,7 @@
 # Invoice Robot: invoices in, checked Excel out
 
 **Drop in invoices (PDF or photo). An AI copies the amounts, Python checks them, and you download a clean Excel file.**
-Built for Moroccan accounting offices (*fiduciaires*). The app is in French.
+Built for Moroccan accounting offices (*fiduciaires*). The app is in English and French (choice at the top left).
 
 **Try it:** https://ai-invoice-checker.streamlit.app
 

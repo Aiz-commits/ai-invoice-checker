@@ -14,11 +14,13 @@ def _c1_sum(inv: Invoice) -> list[Flag]:
     if inv.ttc is None:
         return []  # C4 already reports the missing total
     if inv.ht is None or inv.tva is None:
-        return [Flag("C1", "warn", "HT ou TVA absent : calcul HT + TVA = TTC non contrôlé")]
+        return [Flag("C1", "warn", "HT ou TVA absent : calcul HT + TVA = TTC non contrôlé",
+                     "Net or VAT missing: net + VAT = total not checked")]
     tolerance = max(Decimal("0.02"), abs(inv.ttc) * Decimal("0.001"))
     if abs(inv.ht + inv.tva - inv.ttc) > tolerance:
         return [Flag("C1", "error",
-                     f"HT + TVA ≠ TTC ({inv.ht} + {inv.tva} = {inv.ht + inv.tva}, facture : {inv.ttc})")]
+                     f"HT + TVA ≠ TTC ({inv.ht} + {inv.tva} = {inv.ht + inv.tva}, facture : {inv.ttc})",
+                     f"Net + VAT ≠ total ({inv.ht} + {inv.tva} = {inv.ht + inv.tva}, invoice: {inv.ttc})")]
     return []
 
 
@@ -36,14 +38,16 @@ def _c2_rate(inv: Invoice, today: date) -> list[Flag]:
     if moroccan is False or inv.ht in (None, Decimal(0)) or inv.tva is None:
         return []
     if moroccan is None:
-        return [Flag("C2", "warn", "Pays et devise inconnus : taux de TVA non contrôlé")]
+        return [Flag("C2", "warn", "Pays et devise inconnus : taux de TVA non contrôlé",
+                     "Country and currency unknown: VAT rate not checked")]
     year = (inv.date or today).year
     rates = config.vat_rates(year)
     rate = round(inv.tva / inv.ht * 100, 1)
     if any(abs(rate - r) <= Decimal("0.5") for r in rates):
         return []
     allowed = " / ".join(f"{r} %" for r in rates if r)
-    return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains {year} : {allowed})")]
+    return [Flag("C2", "warn", f"Taux de TVA inhabituel : {rate} % (taux marocains {year} : {allowed})",
+                 f"Unusual VAT rate: {rate}% (Moroccan rates {year}: {allowed.replace(' %', '%')})")]
 
 
 _NO_NUMBER = {"", "0", "na", "nil", "none", "null", "sn", "sans"}  # 'N/A', '-', 'null'... are not numbers
@@ -63,15 +67,18 @@ def _c3_duplicate(inv: Invoice, earlier: list[Invoice]) -> list[Flag]:
         same_date_total = (inv.date is not None and inv.ttc is not None
                            and inv.date == other.date and inv.ttc == other.ttc)
         if same_number or same_date_total:
-            return [Flag("C3", "error", "Doublon possible : même fournisseur et même numéro ou même date + montant")]
+            return [Flag("C3", "error", "Doublon possible : même fournisseur et même numéro ou même date + montant",
+                         "Possible duplicate: same supplier and same number, or same date + amount")]
     return []
 
 
 def _c4_missing(inv: Invoice) -> list[Flag]:
-    missing = [label for label, value in (("fournisseur", inv.supplier), ("date", inv.date), ("TTC", inv.ttc))
+    missing = [labels for labels, value in ((("fournisseur", "supplier"), inv.supplier), (("date", "date"), inv.date),
+                                            (("TTC", "total"), inv.ttc))
                if value in (None, "")]
     if missing:
-        return [Flag("C4", "warn", "Champ manquant : " + ", ".join(missing))]
+        return [Flag("C4", "warn", "Champ manquant : " + ", ".join(fr for fr, _ in missing),
+                     "Missing field: " + ", ".join(en for _, en in missing))]
     return []
 
 
@@ -79,9 +86,11 @@ def _c5_date(inv: Invoice, today: date) -> list[Flag]:
     if inv.date is None:
         return []
     if inv.date > today:
-        return [Flag("C5", "warn", f"Date dans le futur : {inv.date.isoformat()}")]
+        return [Flag("C5", "warn", f"Date dans le futur : {inv.date.isoformat()}",
+                     f"Date in the future: {inv.date.isoformat()}")]
     if (today - inv.date).days > config.MAX_AGE_DAYS:
-        return [Flag("C5", "warn", f"Facture de plus de 2 ans : {inv.date.isoformat()}")]
+        return [Flag("C5", "warn", f"Facture de plus de 2 ans : {inv.date.isoformat()}",
+                     f"Invoice more than 2 years old: {inv.date.isoformat()}")]
     return []
 
 

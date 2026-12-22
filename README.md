@@ -3,6 +3,8 @@
 **Drop in invoices (PDF or photo). An AI copies the amounts, Python checks them, and you download a clean Excel file.**
 Built for Moroccan accounting offices (*fiduciaires*). The app is in French.
 
+**Try it:** https://ai-invoice-checker.streamlit.app
+
 ## The answer in one minute
 
 How often is a value read **exactly** right? Tested on real public documents, with the rules written and committed before the test ([docs/prereg.md](docs/prereg.md)).

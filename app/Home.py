@@ -29,7 +29,7 @@ with a:
 with b:
     html(card("2. Vérifier", "Python contrôle HT + TVA = TTC, le taux de TVA, les doublons, les champs manquants et les dates.", "🧮"))
 with c:
-    html(card("3. Exporter", "Un Excel avec trois onglets : Factures, Alertes et Résumé, prêt pour le comptable.", "📊"))
+    html(card("3. Exporter", "Un Excel avec trois onglets : Résumé, Factures et Alertes, prêt pour le comptable.", "📊"))
 
 st.info("La précision affichée vient d'un test public réel, avec des règles fixées avant le test "
         "(voir la page Précision). Ce n'est pas un chiffre marketing.")

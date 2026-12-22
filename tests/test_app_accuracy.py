@@ -56,3 +56,12 @@ def test_app_reader_retries_a_busy_server(monkeypatch):
 
 def test_unique_names_ignores_case_like_windows():
     assert common.unique_names(["Facture.pdf", "facture.pdf"]) == ["Facture.pdf", "facture (2).pdf"]
+
+
+def test_all_right_score_comes_right_after_the_reader_name():
+    [row] = common.accuracy_rows([dict(_run("cord", "ai", total=99.5), version="")], "cord")
+    assert list(row)[:2] == ["Lecteur", "Tout juste"]
+
+
+def test_github_link_opens_the_project():
+    assert dict(common.FOOTER_LINKS)["GitHub"] == "https://github.com/Aiz-commits/ai-invoice-checker"

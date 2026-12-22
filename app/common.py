@@ -16,7 +16,7 @@ BRAND, BRAND_SUB = "Invoice Robot", "Factures → Excel, vérifiées"
 FOOTER_LINKS = [
     ("Projet 1 : AI Forensic Red Flags", "https://ai-forensic-red-flags.streamlit.app"),
     ("Projet 2 : Earnings Call Tone", "https://earnings-call-tone.streamlit.app"),
-    ("GitHub", "https://github.com/Aiz-commits"),
+    ("GitHub", "https://github.com/Aiz-commits/ai-invoice-checker"),
 ]
 FOOTER_NOTE = ("Projet portfolio d'Ilyass Aizzi. Données publiques réelles (CORD, CC BY 4.0). "
                "L'outil aide à saisir et vérifier ; un humain valide toujours les alertes.")
@@ -89,10 +89,10 @@ def accuracy_rows(runs: list[dict], dataset: str) -> list[dict]:
     order = list(READER_FR)
     chosen = sorted((r for r in runs if r["set"] == dataset and (r["reader"], r["version"]) in READER_FR),
                     key=lambda r: order.index((r["reader"], r["version"])))
-    return [{"Lecteur": READER_FR[(r["reader"], r["version"])],
+    return [{"Lecteur": READER_FR[(r["reader"], r["version"])], "Tout juste": r["all_fields"],
              **{FIELD_FR.get(f, f): pct for f, pct in r["per_field"].items()},
              **({"Fournisseur (presque pareil)": r["company_similar_pct"]} if "company_similar_pct" in r else {}),
-             "Tout juste": r["all_fields"], "Documents lus": r["n"]} for r in chosen]
+             "Documents lus": r["n"]} for r in chosen]
 
 
 def field_counts(runs: list[dict], dataset: str) -> str:

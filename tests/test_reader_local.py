@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import pytest
 from PIL import Image
 
+from invoice_robot.reader.ai import PROMPT
 from invoice_robot.reader.local import LocalReader, is_local, local_ready
 
 GOOD = {"supplier": "SARL Atlas", "invoice_number": "F-1", "date": "14/03/2026", "ht": "1 000,00",
@@ -21,7 +22,7 @@ class FakeAI:
 
     def __init__(self):
         self.models = [{"id": "small-model", "architecture": {"input_modalities": ["text", "image"]}}]
-        self.reply, self.redirect, self.asked = json.dumps(GOOD), None, []
+        self.reply, self.redirect, self.asked, self.busy = json.dumps(GOOD), None, [], 0
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -37,6 +38,10 @@ class FakeAI:
 
             def do_POST(self):
                 outer.asked.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                if outer.busy:
+                    outer.busy -= 1
+                    self.send_error(503)
+                    return
                 if outer.redirect:
                     self.send_response(307)
                     self.send_header("Location", outer.redirect)
@@ -80,6 +85,36 @@ def test_bad_answer_is_asked_again_once_then_marked_unread(ai, png):
     ai.reply = "sorry"
     assert LocalReader(ai.url, "small-model").read(png).read_ok is False
     assert len(ai.asked) == 2
+
+
+@pytest.mark.parametrize("tail", ["", "\\n\\n\\n", "\\", "\\u00"])
+def test_an_answer_cut_inside_the_text_keeps_its_amounts(ai, png, tail):
+    ai.reply = json.dumps(GOOD)[:-20] + tail  # raw_text comes last and never ends
+    inv = LocalReader(ai.url, "small-model").read(png)
+    assert inv.read_ok and inv.ttc == Decimal("1200.00")
+    assert inv.source_text.startswith("SARL Atlas Facture")
+    assert len(ai.asked) == 1
+
+
+def test_a_busy_server_is_asked_again_once(ai, png):
+    ai.busy = 1
+    assert LocalReader(ai.url, "small-model").read(png).read_ok
+    ai.busy = 2
+    with pytest.raises(OSError):
+        LocalReader(ai.url, "small-model").read(png)
+
+
+def test_an_answer_cut_before_the_text_is_not_trusted(ai, png):
+    ai.reply = '{"supplier": "SARL Atlas", "ttc": "1 2'
+    assert LocalReader(ai.url, "small-model").read(png).read_ok is False
+
+
+def test_same_question_as_gemini_and_a_stop_for_endless_blank_lines(ai, png):
+    LocalReader(ai.url, "small-model").read(png)
+    question = ai.asked[0]
+    text = next(p["text"] for p in question["messages"][0]["content"] if p["type"] == "text")
+    assert text == PROMPT
+    assert question["stop"] == ["\\n" * 4]  # as written inside JSON: backslash + n
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:10100/v1", "http://localhost:10100/v1", "http://[::1]:10100/v1"])

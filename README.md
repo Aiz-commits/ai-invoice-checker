@@ -49,7 +49,8 @@ Accounting files are confidential, so the app can also read them with an AI that
 - **Google is never offered** when the app is started this way. If the local AI stops, the app shows an error; it never switches to an online service.
 - **The invoice can only go to this computer:** any other address is refused, proxies are ignored and redirects are not followed ([code](invoice_robot/reader/local.py), [tests](tests/test_reader_local.py)).
 - **Not on the online demo:** it runs on a public server, so private mode only exists on your own computer.
-- **Accuracy is not measured properly yet.** It was tried on a small random sample of receipts only, so there is no score in the table above. Expect it to be weaker than Gemini.
+- **It is weaker than Gemini.** On 200 random SROIE receipts, company, date and total were all exactly right on **77.5%** (Gemini on the same 200: 84.5%). Total alone: 94.5% against 97.0%. The rules were fixed before the run, and unreadable receipts count as wrong.
+- **Known weak spots:** it sometimes takes the wrong total (a subtotal, the cash given, or tax added twice) or misreads the year. The checks flag many of these mistakes, not all, so a person must still look.
 - Tested on one Windows PC with a 6 GB graphics card (RTX 3060) and 16 GB of memory: about 10 seconds per receipt.
 
 ## Honest limits
@@ -92,7 +93,7 @@ The basic OCR reader also needs [Tesseract](https://github.com/tesseract-ocr/tes
 
 Déposez vos factures (PDF ou photo) : l'IA recopie les montants, Python vérifie les calculs, le taux de TVA marocain, les doublons et les champs manquants, puis vous téléchargez un Excel propre. Sur 200 reçus publics réels, l'IA lit tous les montants à vérifier exactement justes dans 96,9 % des cas. L'outil n'a pas encore été testé sur des factures marocaines, et un humain valide toujours les alertes.
 
-**Mode privé :** l'application peut aussi lire les factures avec une IA installée sur votre ordinateur (Magnitude), sans les envoyer à Google. Lancez `start_private.cmd`. Sa précision n'est pas encore mesurée sur un grand nombre de documents.
+**Mode privé :** l'application peut aussi lire les factures avec une IA installée sur votre ordinateur (Magnitude), sans les envoyer à Google. Lancez `start_private.cmd`. Elle est moins précise que Gemini : fournisseur, date et total tous justes sur 77,5 % de 200 reçus pris au hasard (Gemini sur les mêmes : 84,5 %).
 
 ---
 

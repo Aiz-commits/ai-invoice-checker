@@ -109,3 +109,11 @@ def test_a_crash_inside_the_checks_does_not_stop_the_batch():
 
 def test_display_names_can_differ_from_the_files_on_disk():
     assert process_files(paths(1), FakeReader([GOOD]), TODAY, names=["Facture.pdf"])[0].file_name == "Facture.pdf"
+
+
+def test_tax_added_twice_by_the_ai_is_caught():
+    """Seen with the small local AI: tax already included, added again. 2.50 + 0.14 = 2.64 passes C1."""
+    inv = replace(GOOD, ht=D("2.50"), tva=D("0.14"), ttc=D("2.64"), country="MY",
+                  source_text="SUBTOTAL 2.50 TOTAL 2.50 CASH 10.00 CHANGE 7.50 TAX INCLUDED 0.14")
+    [r] = process_files(paths(1), FakeReader([inv]), TODAY)
+    assert r.status == "warn" and [f.code for f in r.flags] == ["C6"] and "2.64" in r.flags[0].message_en

@@ -25,3 +25,7 @@ MAX_AGE_DAYS = 730
 
 # AI reader model. Checked against the live model list before the first real run.
 GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+# Private mode: a local AI server on this computer (default: Magnitude, https://github.com/magnitudedev/magnitude).
+LOCAL_AI_URL: str = os.getenv("LOCAL_AI_URL", "http://127.0.0.1:10100/inference/v1").rstrip("/")
+LOCAL_AI_MODEL: str = os.getenv("LOCAL_AI_MODEL", "hf:unsloth/Qwen3.5-4B-MTP-GGUF/Qwen3.5-4B-UD-Q4_K_XL.gguf")

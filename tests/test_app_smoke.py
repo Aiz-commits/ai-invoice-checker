@@ -1,14 +1,25 @@
 import re
+import sys
 from datetime import date
 from decimal import Decimal as D
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from invoice_robot.models import Flag, Invoice, Result
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))  # the pages import common, lang, style
+
 VIEWS = ["home", "analyser", "precision", "methode"]
 FRENCH = re.compile(r"[éèêàùç]|\b(facture|factures|lecteur|fichier|montant|les|des|une)\b", re.I)
+
+
+@pytest.fixture(autouse=True)
+def no_real_local_ai(monkeypatch):
+    """The tests give the same answer whether or not a local AI runs on this computer."""
+    monkeypatch.setattr("invoice_robot.reader.local.local_ready", lambda *a: False)
+    monkeypatch.delenv("PRIVATE_ONLY", raising=False)
 
 
 def view(name, lang, **state):
@@ -80,3 +91,65 @@ def test_the_reader_stays_chosen_when_the_language_changes(monkeypatch):
     at.session_state["lang"] = "fr"
     at.run()
     assert not at.exception and at.radio[0].label == "Lecteur" and at.radio[0].value == "ocr"
+
+
+@pytest.mark.parametrize("lang, words", [("fr", "Mode privé"), ("en", "Private mode")])
+def test_private_mode_comes_first_and_never_mentions_google(lang, words, monkeypatch):
+    import common
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("invoice_robot.reader.local.local_ready", lambda *a: True)
+    assert common.available_readers()[:2] == ["local", "ai"]
+    at = view("analyser", lang)
+    assert not at.exception and at.radio[0].value == "local"
+    assert any(words in s.value for s in at.success)
+    assert not any("Google" in w.value for w in at.warning)
+
+
+def test_private_reader_is_not_offered_when_the_local_ai_is_off(monkeypatch):
+    import common
+    monkeypatch.setattr("invoice_robot.reader.local.local_ready", lambda *a: False)
+    assert "local" not in common.available_readers()
+
+
+def test_private_mode_never_creates_the_google_reader(monkeypatch):
+    import common
+    from invoice_robot.reader.local import LocalReader
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("google.genai.Client", lambda **kw: pytest.fail("Google client created"))
+    assert isinstance(common.make_reader("local"), LocalReader)
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+def test_private_mode_shows_an_error_when_the_local_ai_is_gone(lang, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    at = view("analyser", lang, reader="local")
+    assert not at.exception and at.radio[0].value == "local"
+    assert any("Magnitude" in e.value for e in at.error)
+    assert not at.success and not at.button and not at.get("file_uploader")
+
+
+def test_private_mode_stops_instead_of_switching_to_google(monkeypatch):
+    """The local AI closes while the page is open: nothing may go to Google without a new choice."""
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("invoice_robot.reader.local.local_ready", lambda *a: True)
+    at = view("analyser", "en")
+    assert at.radio[0].value == "local"
+    monkeypatch.setattr("invoice_robot.reader.local.local_ready", lambda *a: False)
+    at.run()
+    assert not at.exception and at.radio[0].value == "local"
+    assert any("Magnitude" in e.value for e in at.error)
+    assert not at.success and not at.button and not at.get("file_uploader")
+    at.radio[0].set_value("ai").run()  # the user can still choose Google, with its warning
+    assert any("Google" in w.value for w in at.warning) and at.get("file_uploader")
+
+
+def test_private_only_never_offers_google(monkeypatch):
+    import common
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setenv("PRIVATE_ONLY", "1")
+    readers = common.available_readers()
+    assert readers[0] == "local" and "ai" not in readers
+    at = view("analyser", "en")  # local AI off: an error, never another service
+    assert at.radio[0].value == "local" and at.error and not at.get("file_uploader")
+    with pytest.raises(ValueError):
+        common.make_reader("ai")

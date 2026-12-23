@@ -38,12 +38,26 @@ How often is a value read **exactly** right? Tested on real public documents, wi
 | C5 | Date in the future, or older than 2 years | to check |
 | C6 | Reading failed, or an amount is not in the document's text | to check |
 
+## Private mode: the invoices stay on your computer
+
+Accounting files are confidential, so the app can also read them with an AI that runs **on your own computer**, instead of Google's.
+
+1. Install [Magnitude](https://github.com/magnitudedev/magnitude) (free) and download the model **Qwen3.5 4B** (about 4 GB).
+2. Do the steps in *Run it yourself* below. No Gemini key is needed.
+3. On Windows, double-click `start_private.cmd`. On Mac/Linux: `PRIVATE_ONLY=1 .venv/bin/python -m streamlit run app/Home.py --server.address 127.0.0.1`
+
+- **Google is never offered** when the app is started this way. If the local AI stops, the app shows an error; it never switches to an online service.
+- **The invoice can only go to this computer:** any other address is refused, proxies are ignored and redirects are not followed ([code](invoice_robot/reader/local.py), [tests](tests/test_reader_local.py)).
+- **Not on the online demo:** it runs on a public server, so private mode only exists on your own computer.
+- **Accuracy is not measured properly yet.** It was tried on a small random sample of receipts only, so there is no score in the table above. Expect it to be weaker than Gemini.
+- Tested on one Windows PC with a 6 GB graphics card (RTX 3060) and 16 GB of memory: about 10 seconds per receipt.
+
 ## Honest limits
 
 - **Not tested on Moroccan invoices.** The receipts are from Indonesia and Malaysia, the old invoices mostly from the US and Belgium.
 - **The scores may be flattering.** Gemini may have seen these public sets during its training.
 - **Credit notes are risky.** Gemini read a credit printed `1,487.89-` as a positive amount, and the basic OCR mode always drops minus signs.
-- **Privacy:** in AI mode, each image is sent to Google. On the free plan, Google may use it to improve its products. Don't send confidential invoices without written permission.
+- **Privacy:** in AI (Gemini) mode, each image is sent to Google. On the free plan, Google may use it to improve its products. Don't send confidential invoices without written permission.
 - **The published scores are slightly strict.** Some labels are in a form the parser could not read during the test (21 SROIE dates like `28 MAR 18`, 2 CORD taxes printed `-`), so they count as wrong. The parser was improved after the test, but the scores were not recalculated.
 - A cash invoice with stamp duty (*droit de timbre*) triggers C1 even when it is correct.
 - Only page 1 of a PDF is read (the app says so). No line items.
@@ -77,6 +91,8 @@ The basic OCR reader also needs [Tesseract](https://github.com/tesseract-ocr/tes
 ## En français
 
 Déposez vos factures (PDF ou photo) : l'IA recopie les montants, Python vérifie les calculs, le taux de TVA marocain, les doublons et les champs manquants, puis vous téléchargez un Excel propre. Sur 200 reçus publics réels, l'IA lit tous les montants à vérifier exactement justes dans 96,9 % des cas. L'outil n'a pas encore été testé sur des factures marocaines, et un humain valide toujours les alertes.
+
+**Mode privé :** l'application peut aussi lire les factures avec une IA installée sur votre ordinateur (Magnitude), sans les envoyer à Google. Lancez `start_private.cmd`. Sa précision n'est pas encore mesurée sur un grand nombre de documents.
 
 ---
 

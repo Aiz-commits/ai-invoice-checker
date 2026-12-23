@@ -6,7 +6,7 @@ import pandas as pd
 import streamlit as st
 
 import common  # noqa: F401
-from common import available_readers, make_reader, reader_label, status_label, unique_names
+from common import available_readers, local_ai_ready, make_reader, reader_label, status_label, unique_names
 from lang import current, tr
 from style import html, page_header, stat
 
@@ -19,7 +19,10 @@ page_header(tr("Analyser des factures", "Check invoices"),
 
 MAX_FILES = 20
 
+saved = st.session_state.get("reader")
 readers = available_readers()
+if saved == "local" and "local" not in readers:
+    readers.insert(0, "local")  # keep the choice: private mode must never turn into Google by itself
 if not readers:
     st.warning(tr("Mode démo : aucun lecteur n'est configuré ici (pas de clé IA ni de Tesseract). "
                   "Lancez l'app en local avec une clé Gemini gratuite dans le fichier .env pour analyser vos factures.",
@@ -27,15 +30,30 @@ if not readers:
                   "Run the app on your computer with a free Gemini key in the .env file to check your invoices."))
     st.stop()
 
-saved = st.session_state.get("reader")
 reader = st.radio(tr("Lecteur", "Reader"), readers, index=readers.index(saved) if saved in readers else 0,
                   format_func=reader_label, horizontal=True, key=f"reader_{current()}")  # one widget per language: its labels change
 st.session_state["reader"] = reader
+if reader == "local" and not local_ai_ready():
+    st.error(tr("Mode privé : l'IA locale ne répond pas. Ouvrez Magnitude, attendez que le modèle soit prêt, "
+                "puis rechargez cette page. Rien n'a été envoyé.",
+                "Private mode: the local AI is not answering. Open Magnitude, wait until the model is ready, "
+                "then reload this page. Nothing was sent."))
+    st.stop()
+if reader == "local":
+    st.success(tr("🔒 Mode privé : une IA lit les factures sur l'ordinateur qui fait tourner cette application. "
+                  "Elles ne sont envoyées à aucun service en ligne. Environ 10 secondes par reçu.",
+                  "🔒 Private mode: an AI reads the invoices on the computer that runs this app. "
+                  "They are not sent to any online service. About 10 seconds per receipt."))
 if reader == "ai":
     st.warning(tr("Avec l'IA, l'image de chaque facture est envoyée à Google (Gemini, offre gratuite), qui peut s'en servir "
                   "pour améliorer ses produits. N'envoyez pas de facture confidentielle sans accord écrit.",
                   "With the AI, the image of each invoice is sent to Google (Gemini, free plan), which may use it "
                   "to improve its products. Do not send a confidential invoice without written permission."))
+    if "local" not in readers:
+        st.caption(tr("Mode privé : installez l'application sur votre ordinateur avec une IA locale (Magnitude), "
+                      "et vos factures n'en sortent pas. Voir le README sur GitHub.",
+                      "Private mode: install the app on your own computer with a local AI (Magnitude), "
+                      "and your invoices never leave it. See the README on GitHub."))
 files = st.file_uploader(tr("Déposer vos factures", "Drop your invoices here"), type=["pdf", "jpg", "jpeg", "png"],
                          accept_multiple_files=True, key="files")
 

@@ -35,7 +35,8 @@ def status_label(status: str) -> str:
 
 
 def reader_label(reader: str) -> str:
-    return {"ai": tr("IA (Gemini)", "AI (Gemini)"), "ocr": tr("OCR simple (Tesseract)", "Basic OCR (Tesseract)")}[reader]
+    return {"local": tr("🔒 Mode privé (IA sur cet ordinateur)", "🔒 Private mode (AI on this computer)"),
+            "ai": tr("IA (Gemini)", "AI (Gemini)"), "ocr": tr("OCR simple (Tesseract)", "Basic OCR (Tesseract)")}[reader]
 
 
 def _secret(name: str) -> str | None:
@@ -49,10 +50,21 @@ def _secret(name: str) -> str | None:
         return None
 
 
+def private_only() -> bool:
+    """PRIVATE_ONLY=1 (see start_private.cmd): Google is never offered, whatever keys are set."""
+    return os.getenv("PRIVATE_ONLY") == "1"
+
+
+def local_ai_ready() -> bool:
+    from invoice_robot import config
+    from invoice_robot.reader import local
+    return local.local_ready(config.LOCAL_AI_URL, config.LOCAL_AI_MODEL)
+
+
 def available_readers() -> list[str]:
-    """Only the readers that can run here."""
-    readers = []
-    if _secret("GEMINI_API_KEY"):
+    """Only the readers that can run here. The private one comes first, so it is the default."""
+    readers = ["local"] if private_only() or local_ai_ready() else []
+    if _secret("GEMINI_API_KEY") and not private_only():
         readers.append("ai")
     from invoice_robot.reader.ocr import find_tesseract
     if find_tesseract():
@@ -75,9 +87,14 @@ def make_reader(kind: str):
     if kind == "ocr":
         from invoice_robot.reader.ocr import OCRReader
         return OCRReader()
+    from invoice_robot import config
+    if kind == "local":
+        from invoice_robot.reader.local import LocalReader
+        return LocalReader(config.LOCAL_AI_URL, config.LOCAL_AI_MODEL)
+    if kind != "ai" or private_only():
+        raise ValueError(f"reader not allowed here: {kind}")
     from google import genai
 
-    from invoice_robot import config
     from invoice_robot.reader.ai import AIReader
     return PatientReader(AIReader(genai.Client(api_key=_secret("GEMINI_API_KEY")), config.GEMINI_MODEL))
 

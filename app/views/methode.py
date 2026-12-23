@@ -37,10 +37,10 @@ st.markdown(tr(
     "- Pas de lignes de détail, pas de rapprochement bancaire, pas de format e-facture DGI.\n"
     "- Ne remplace pas le comptable : il fait gagner du temps de saisie, un humain valide les alertes.\n"
     "- Droit de timbre : une facture payée en espèces avec timbre peut déclencher l'erreur C1, car HT + TVA ≠ TTC.\n"
-    "- Confidentialité : en mode IA, les images sont envoyées à Google. N'envoyez pas de facture confidentielle sans accord écrit du client.",
+    "- Confidentialité : en mode IA (Gemini), les images sont envoyées à Google. En mode privé, elles restent sur l'ordinateur. N'envoyez pas de facture confidentielle sans accord écrit du client.",
     "- Only page 1 of a PDF is read (the tool says so).\n"
     "- An invoice that mixes several VAT rates (20% and 10%) is marked to check, even when it is correct.\n"
     "- No line items, no bank reconciliation, no DGI e-invoice format.\n"
     "- It does not replace the accountant: it saves typing time, and a person reviews the alerts.\n"
     "- Stamp duty: an invoice paid in cash with a stamp can trigger error C1, because net + VAT ≠ total.\n"
-    "- Privacy: in AI mode, images are sent to Google. Do not send a confidential invoice without the client's written permission."))
+    "- Privacy: in AI (Gemini) mode, images are sent to Google. In private mode, they stay on the computer. Do not send a confidential invoice without the client's written permission."))
